@@ -50,8 +50,8 @@ pub fn open_settings(app: AppHandle) -> Result<()> {
     }
     let window = WebviewWindowBuilder::new(&app, WINDOW_LABEL, WebviewUrl::default())
         .title("Notch settings")
-        .inner_size(760.0, 556.0)
-        .min_inner_size(660.0, 360.0)
+        .inner_size(720.0, 480.0)
+        .min_inner_size(600.0, 360.0)
         .visible(false)
         // The page draws its own title bar.
         .decorations(false)

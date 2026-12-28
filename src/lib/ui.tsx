@@ -53,6 +53,13 @@ export function IconButton(props: {
   );
 }
 
+/** The background of the tab or category in use. Its front edge leads and its back edge follows, so it stretches on the way. */
+export function Mark({ index }: { index: number }) {
+  const [move, setMove] = useState({ index, back: false });
+  if (move.index !== index) setMove({ index, back: index < move.index });
+  return <span className={`mark ${move.back ? "back" : ""}`} style={{ "--tab": index } as CSSProperties} />;
+}
+
 interface SliderProps {
   label: string;
   value: number;

@@ -60,8 +60,8 @@ nav .icon-button { position: relative; width: 36px; height: 32px; border-radius:
 /* No background under the mouse, which would hide the mark arriving */
 nav .icon-button[aria-pressed], nav .icon-button[aria-pressed]:hover:not(:disabled) { background: none; }
 /* A tab and its gap are 40px wide. */
-.tab-mark { position: absolute; left: calc(20px + var(--tab) * 40px); right: calc(100% - 56px - var(--tab) * 40px); height: 32px; border-radius: 16px; background: color-mix(in oklab, var(--accent) 45%, var(--surface)); transition: left 420ms cubic-bezier(0.5, 0, 0.2, 1), right 240ms cubic-bezier(0.3, 0, 0.2, 1); }
-.tab-mark.back { transition: left 240ms cubic-bezier(0.3, 0, 0.2, 1), right 420ms cubic-bezier(0.5, 0, 0.2, 1); }
+.mark { position: absolute; left: calc(20px + var(--tab) * 40px); right: calc(100% - 56px - var(--tab) * 40px); height: 32px; border-radius: 16px; background: color-mix(in oklab, var(--accent) 45%, var(--surface)); transition: left 420ms cubic-bezier(0.5, 0, 0.2, 1), right 240ms cubic-bezier(0.3, 0, 0.2, 1); }
+.mark.back { transition: left 240ms cubic-bezier(0.3, 0, 0.2, 1), right 420ms cubic-bezier(0.5, 0, 0.2, 1); }
 .status { margin-left: auto; margin-right: 6px; display: flex; gap: 12px; align-items: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 .status span { display: flex; align-items: center; gap: 4px; }
 .status time { color: var(--text); font-weight: 600; }
@@ -238,31 +238,58 @@ li:hover > .tile-actions, .tile-actions:focus-within { opacity: 1; }
 .call-controls .leave, .call-controls .leave:hover:not(:disabled) { width: 60px; border-radius: 22px; background: var(--alert); color: var(--on-alert); }
 
 /* Settings, in a window of their own */
-.settings-window { height: 100%; display: flex; flex-direction: column; background: #0b0c10; }
-.title-bar { flex: none; display: flex; align-items: center; gap: 4px; height: 48px; padding-right: 10px; }
-.title-bar h1 { flex: 1; padding-left: 26px; line-height: 48px; font-size: 15px; font-weight: 650; }
-.title-bar .close:hover { background: var(--alert); color: var(--on-alert); }
-.settings-window .message { position: absolute; left: 24px; right: 24px; bottom: 16px; min-height: 40px; padding: 6px 16px; border-radius: 20px; background: color-mix(in oklab, var(--alert) 20%, var(--surface)); animation: appear 200ms; }
-.preferences { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 24px; overflow-y: auto; padding: 6px 24px 24px; }
-.column { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-.preferences h2 { margin: 0 0 8px 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.group { padding: 2px 14px; border-radius: 12px; background: var(--raised); }
-.group select, .group .short { background: var(--hover); }
-.field { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
-.field small { display: block; font-size: 11px; }
-.field select { max-width: 180px; height: 28px; padding: 0 8px; }
-.short { width: 110px; height: 28px; }
-.switch { appearance: none; position: relative; width: 34px; height: 20px; flex: none; border-radius: 10px; background: #343846; cursor: pointer; transition: background 120ms; }
-.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); transition: transform 120ms; }
+.settings-window { height: 100%; display: flex; background: #0b0c10; }
+.sidebar { flex: none; width: 196px; padding: 0 12px; background: var(--surface); }
+.sidebar h1, .title-bar h2 { height: 56px; line-height: 56px; font-size: 16px; font-weight: 650; }
+.sidebar h1 { padding-left: 14px; }
+.categories { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.categories button { position: relative; display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 14px; border-radius: 18px; color: var(--muted); }
+.categories button:hover { color: var(--text); }
+.categories button[aria-current] { color: var(--text); font-weight: 600; }
+.categories button[aria-current] svg { color: var(--accent); }
+/* The notch's mark, going up and down. A category and its gap are 40px high. */
+.categories .mark { left: 0; right: 0; top: calc(var(--tab) * 40px); bottom: calc(100% - 36px - var(--tab) * 40px); height: auto; border-radius: 18px; transition: top 420ms cubic-bezier(0.5, 0, 0.2, 1), bottom 240ms cubic-bezier(0.3, 0, 0.2, 1); }
+.categories .mark.back { transition: top 240ms cubic-bezier(0.3, 0, 0.2, 1), bottom 420ms cubic-bezier(0.5, 0, 0.2, 1); }
+.settings-page { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.title-bar { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 24px; }
+.title-bar h2 { flex: 1; }
+.title-bar .close:hover:not(:disabled) { background: var(--alert); color: var(--on-alert); }
+.settings-page .message { position: absolute; left: 24px; right: 24px; bottom: 16px; min-height: 40px; padding: 6px 16px; border-radius: 20px; background: color-mix(in oklab, var(--alert) 20%, var(--surface)); animation: appear 200ms; }
+.preferences { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; padding: 4px 24px 24px; animation: appear 200ms; }
+.preferences > * { flex: none; }
+.group { padding: 4px 16px; border-radius: 20px; background: var(--raised); }
+.field { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; }
+.field small { display: block; font-size: 12px; }
+.field select, .short { height: 32px; padding: 0 12px; border-radius: 16px; background: var(--hover); }
+.field select { max-width: 230px; }
+.short { width: 140px; text-align: center; }
+.choices { flex: none; display: flex; padding: 3px; border-radius: 18px; background: var(--surface); }
+.choices label { position: relative; height: 28px; padding: 0 16px; line-height: 28px; border-radius: 14px; color: var(--muted); cursor: pointer; transition: background 160ms, color 160ms; }
+.choices label:hover { color: var(--text); }
+.choices label:has(:checked) { background: color-mix(in oklab, var(--accent) 45%, var(--surface)); color: var(--text); font-weight: 600; }
+.choices label:has(:focus-visible) { outline: 2px solid var(--accent); }
+.choices input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.switch { appearance: none; position: relative; width: 42px; height: 24px; flex: none; border-radius: 12px; background: var(--line); cursor: pointer; transition: background 160ms; }
+.switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: 8px; background: var(--text); transition: translate 200ms cubic-bezier(0.3, 1.2, 0.4, 1), width 120ms; }
+.switch:active:not(:disabled)::after { width: 20px; }
 .switch:checked { background: var(--accent); }
-.switch:checked::after { transform: translateX(14px); background: var(--surface); }
-.swatches { display: flex; gap: 8px; }
-.swatches button { width: 18px; height: 18px; border-radius: 50%; }
-.swatches button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
-.tab-order li { display: flex; align-items: center; gap: 8px; height: 44px; }
-.tab-order li > svg { color: var(--muted); }
+.switch:checked::after { translate: 18px; background: var(--surface); }
+.switch:checked:active:not(:disabled)::after { translate: 14px; }
+.switch:disabled { opacity: 0.4; cursor: default; }
+.swatches { display: flex; gap: 12px; }
+.swatches button { width: 24px; height: 24px; border-radius: 50%; }
+.swatches button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--raised), 0 0 0 5px var(--text); }
+/* The closed notch, on a bit of desktop */
+.preview { display: flex; align-items: flex-start; justify-content: center; gap: 16px; height: 116px; padding-top: 40px; border-radius: 20px; background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 45%, #26304a), #26304a); transition: background 200ms; }
+.preview > div { width: 126px; height: 36px; border-radius: 18px; background: var(--surface); }
+.preview > .playing { width: 220px; }
+.tab-order li { display: flex; align-items: center; gap: 12px; height: 46px; }
+.tab-order li > svg { color: var(--accent); }
+.tab-order .hidden > svg, .tab-order .hidden > span { color: var(--muted); }
 .tab-order span { flex: 1; }
-.tab-order .icon-button { width: 24px; height: 24px; }
+.tab-order .icon-button { width: 28px; height: 28px; margin-right: -8px; }
+.field-blocks { display: flex; flex-direction: column; gap: 14px; }
+.skeleton .field-blocks i { height: 112px; border-radius: 20px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

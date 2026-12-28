@@ -40,7 +40,8 @@ export function installMocks() {
   let pins: Pin[] = [{ id: "Terminal", name: "Terminal", kind: "app" }];
 
   // The settings window is at http://localhost:1420/?settings.
-  mockWindows(location.search === "?settings" ? "settings" : "notch");
+  const page = new URLSearchParams(location.search);
+  mockWindows(page.has("settings") ? "settings" : "notch");
   const discord: DiscordState = {
     status: "signedOut", error: null, muted: false, deafened: false,
     call: {
@@ -58,14 +59,14 @@ export function installMocks() {
   }, 900);
 
   // ?slow keeps every tab loading for a while, ?broken fails their loading, ?refused fails every action.
-  const reads = /^(get|list)_(?!settings|media|battery)/;
+  const reads = page.has("settings") ? /^(get|list)_/ : /^(get|list)_(?!settings|media|battery)/;
   const quiet = /^(get_|list_|take_focus|release_focus|set_notch_size|plugin:)/;
 
   mockIPC(
     async (command, payload) => {
-      if (location.search === "?slow" && reads.test(command)) await new Promise((done) => setTimeout(done, 4000));
-      if (location.search === "?broken" && reads.test(command)) throw "Windows did not answer in time";
-      if (location.search === "?refused" && !quiet.test(command)) throw "Windows did not allow this. Check that the device is plugged in and try again.";
+      if (page.has("slow") && reads.test(command)) await new Promise((done) => setTimeout(done, 4000));
+      if (page.has("broken") && reads.test(command)) throw "Windows did not answer in time";
+      if (page.has("refused") && !quiet.test(command)) throw "Windows did not allow this. Check that the device is plugged in and try again.";
       const args = (payload ?? {}) as Record<string, any>;
       switch (command) {
         case "get_settings": return settings;

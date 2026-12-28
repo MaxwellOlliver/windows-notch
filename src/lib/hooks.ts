@@ -85,6 +85,13 @@ export function useThrottled<T>(send: (value: T) => Promise<void>, everyMs: numb
   );
 }
 
+/** The time of day, as the notch shows it. */
+export function useTime(clock24h: boolean) {
+  // Checking every few seconds keeps the minute change close to the system clock.
+  const now = useNow(5000);
+  return new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !clock24h });
+}
+
 export function useNow(everyMs: number, active = true) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {

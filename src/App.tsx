@@ -2,8 +2,8 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { BatteryCharging, BatteryMedium, Settings as SettingsIcon } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Media, type Settings, type TabId } from "./lib/api";
-import { useLoad, useNow, useTauriEvent } from "./lib/hooks";
-import { IconButton, Message, type Notice, NotchContext } from "./lib/ui";
+import { useLoad, useTauriEvent, useTime } from "./lib/hooks";
+import { IconButton, Mark, Message, type Notice, NotchContext } from "./lib/ui";
 import { Apps } from "./tabs/Apps";
 import { Clipboard } from "./tabs/Clipboard";
 import { Controls } from "./tabs/Controls";
@@ -157,7 +157,7 @@ export function App() {
         {open ? (
           <div className="content">
             <nav>
-              {visible.includes(current) && <TabMark index={visible.indexOf(current)} />}
+              {visible.includes(current) && <Mark index={visible.indexOf(current)} />}
               {visible.map((id) => (
                 <IconButton key={id} icon={TABS[id].icon} label={TABS[id].label} active={current === id} onClick={() => { setView(id); clearMessage(); }} />
               ))}
@@ -184,19 +184,6 @@ export function App() {
       </main>
     </NotchContext>
   );
-}
-
-/** The background of the tab in use. Its front edge leads and its back edge follows, so it stretches on the way. */
-function TabMark({ index }: { index: number }) {
-  const [move, setMove] = useState({ index, back: false });
-  if (move.index !== index) setMove({ index, back: index < move.index });
-  return <span className={`tab-mark ${move.back ? "back" : ""}`} style={{ "--tab": index } as CSSProperties} />;
-}
-
-function useTime(clock24h: boolean) {
-  // Checking every few seconds keeps the minute change close to the system clock.
-  const now = useNow(5000);
-  return new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !clock24h });
 }
 
 function Closed({ media, clock24h }: { media: Media | null; clock24h: boolean }) {
