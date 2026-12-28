@@ -87,8 +87,18 @@ pub struct View {
 pub struct Call {
     #[serde(skip)]
     channel: String,
+    #[serde(skip)]
+    guild: String,
     name: String,
+    /// `None` for private calls, and until Discord answers.
+    server: Option<Server>,
     users: Vec<User>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Server {
+    name: String,
+    icon: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -305,6 +315,14 @@ impl Client {
                 self.send("GET_SELECTED_VOICE_CHANNEL", json!({}));
             }
             ("GET_SELECTED_VOICE_CHANNEL", _) => self.set_call(data),
+            ("GET_GUILD", _) => {
+                // The user may have moved to another server since the question.
+                let call = self.view.call.as_mut().filter(|call| data["id"] == call.guild.as_str());
+                if let (Some(call), Some(name)) = (call, data["name"].as_str()) {
+                    let icon = data["icon_url"].as_str().filter(|url| !url.is_empty());
+                    call.server = Some(Server { name: name.into(), icon: icon.map(Into::into) });
+                }
+            }
             ("SELECT_VOICE_CHANNEL", _) if data.is_null() => self.set_call(data),
             _ => {}
         }
@@ -329,6 +347,12 @@ impl Client {
             // Someone can join or leave before the events start, so read the list once more.
             self.send("GET_SELECTED_VOICE_CHANNEL", json!({}));
         }
+        // Empty for private calls.
+        let guild = channel["guild_id"].as_str().unwrap_or_default();
+        let server = before.as_ref().filter(|call| call.guild == guild).and_then(|call| call.server.clone());
+        if !same && server.is_none() && !guild.is_empty() {
+            self.send("GET_GUILD", json!({ "guild_id": guild }));
+        }
         let speaking = |id: &str| {
             same && before.iter().flat_map(|call| &call.users).any(|user| user.id == id && user.speaking)
         };
@@ -340,7 +364,7 @@ impl Client {
             .collect();
         // Direct calls have no name.
         let name = channel["name"].as_str().filter(|name| !name.is_empty()).unwrap_or("Call");
-        self.view.call = Some(Call { channel: id.into(), name: name.into(), users });
+        self.view.call = Some(Call { channel: id.into(), guild: guild.into(), name: name.into(), server, users });
     }
 }
 
@@ -687,6 +711,29 @@ mod tests {
 
         client.handle(&event("VOICE_CHANNEL_SELECT", json!({ "channel_id": null })));
         assert_eq!(client.view.call, None);
+    }
+
+    #[test]
+    fn shows_the_server_of_the_call() {
+        let mut client = in_call();
+        let join = |channel: &str, guild: Value| {
+            json!({ "cmd": "GET_SELECTED_VOICE_CHANNEL", "data": { "id": channel, "guild_id": guild, "name": "Room", "voice_states": [] } })
+        };
+        let asked = |client: &mut Client| std::mem::take(&mut client.out).iter().filter(|m| m["cmd"] == "GET_GUILD").count();
+        let server = |client: &Client| client.view.call.as_ref().unwrap().server.clone().map(|server| server.name);
+
+        client.handle(&join("20", "7".into()));
+        assert_eq!(asked(&mut client), 1);
+        client.handle(&json!({ "cmd": "GET_GUILD", "data": { "id": "8", "name": "Old" } }));
+        assert_eq!(server(&client), None);
+        client.handle(&json!({ "cmd": "GET_GUILD", "data": { "id": "7", "name": "Friends", "icon_url": null } }));
+        assert_eq!(server(&client).as_deref(), Some("Friends"));
+
+        // Another channel of the same server keeps it, a private call does not.
+        client.handle(&join("21", "7".into()));
+        assert_eq!((asked(&mut client), server(&client).as_deref()), (0, Some("Friends")));
+        client.handle(&join("22", Value::Null));
+        assert_eq!((asked(&mut client), server(&client)), (0, None));
     }
 
     #[test]

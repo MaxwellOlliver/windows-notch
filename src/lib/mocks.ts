@@ -44,7 +44,7 @@ export function installMocks() {
   const discord: DiscordState = {
     status: "signedOut", error: null, muted: false, deafened: false,
     call: {
-      name: "Lounge",
+      name: "Lounge", server: { name: "Sample Server", icon: cover },
       users: ["Ana", "Bo", "Someone with a long name", "Cy", "Dee"].map((name, i) => ({
         id: String(i), name, avatar: cover, muted: i === 1, deafened: i === 3, speaking: false,
       })),

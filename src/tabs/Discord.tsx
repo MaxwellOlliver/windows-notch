@@ -5,6 +5,9 @@ import { DiscordIcon } from "../lib/DiscordIcon";
 import { useLoad, useTauriEvent } from "../lib/hooks";
 import { Empty, IconButton, useNotch } from "../lib/ui";
 
+/** How many people fit in the row. The rest become a "+N" circle. */
+const SHOWN = 5;
+
 export function Discord() {
   const { attempt, notify } = useNotch();
   const { value: discord, setValue } = useLoad(api.getDiscord, notify);
@@ -39,13 +42,18 @@ export function Discord() {
   const { call, deafened } = discord;
   // Discord also silences the microphone while deafened.
   const muted = discord.muted || deafened;
+  const others = call?.users.slice(SHOWN) ?? [];
   return (
     <div className="discord">
       {call ? (
         <>
-          <h1>{call.name}</h1>
+          <header className="call-title">
+            {call.server?.icon && <img src={call.server.icon} alt="" draggable={false} />}
+            {call.server && <span>{call.server.name}</span>}
+            <h1>{call.name}</h1>
+          </header>
           <ul className="callers">
-            {call.users.map((user) => (
+            {call.users.slice(0, SHOWN).map((user) => (
               <li key={user.id} className={user.speaking ? "speaking" : undefined}>
                 <span className="avatar">
                   <img src={user.avatar} alt="" draggable={false} />
@@ -58,6 +66,12 @@ export function Discord() {
                 <span className="caller-name">{user.name}</span>
               </li>
             ))}
+            {others.length > 0 && (
+              <li className={others.some((user) => user.speaking) ? "speaking" : undefined} title={others.map((user) => user.name).join(", ")}>
+                <span className="avatar more">+{others.length}</span>
+                <span className="caller-name">{others.length === 1 ? "other" : "others"}</span>
+              </li>
+            )}
           </ul>
         </>
       ) : (

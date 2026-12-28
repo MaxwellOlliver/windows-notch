@@ -149,13 +149,17 @@ li:hover > .tile-actions, .tile-actions:focus-within { opacity: 1; }
 /* Discord */
 .main-button { display: block; margin: 12px auto 0; height: 32px; padding: 0 16px; border-radius: 16px; background: var(--accent); color: #0b0c10; font-weight: 600; }
 .discord { height: 100%; display: flex; flex-direction: column; align-items: center; }
-.discord h1 { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--muted); }
+.call-title { flex: none; max-width: 100%; display: flex; align-items: center; gap: 8px; }
+.call-title img { width: 24px; height: 24px; flex: none; border-radius: 7px; object-fit: cover; }
+.call-title h1, .call-title span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.call-title span { font-weight: 600; }
+.call-title h1 { font-weight: 400; color: var(--muted); }
 .discord .empty { flex: 1; }
-/* The parent centers a short list, and a long one scrolls. */
-.callers { flex: 1; min-height: 0; max-width: 100%; display: flex; align-items: center; gap: 14px; padding: 0 6px; overflow-x: auto; }
+.callers { flex: 1; min-height: 0; display: flex; align-items: center; gap: 14px; }
 .callers li { width: 76px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .avatar { position: relative; width: 60px; height: 60px; border-radius: 50%; transition: box-shadow 120ms; }
 .avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: var(--raised); }
+.avatar.more { display: grid; place-items: center; background: var(--raised); font-size: 17px; font-weight: 600; }
 .speaking .avatar { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px #3ddc84; }
 .badge { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 24px; height: 24px; border: 3px solid var(--surface); border-radius: 50%; background: #ff6b6b; color: #1c0505; }
 .caller-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }

@@ -105,7 +105,7 @@ export interface DiscordUser {
 export interface DiscordState {
   status: "off" | "closed" | "signedOut" | "signingIn" | "ready";
   error: string | null;
-  call: { name: string; users: DiscordUser[] } | null;
+  call: { name: string; server: { name: string; icon: string | null } | null; users: DiscordUser[] } | null;
   muted: boolean;
   deafened: boolean;
 }
