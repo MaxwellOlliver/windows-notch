@@ -1,0 +1,94 @@
+import { emit } from "@tauri-apps/api/event";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import type { Clip, Controls, Media, MixerEntry, Pin, Settings, ShelfItem } from "./api";
+
+const cover =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#27406b"/><circle cx="130" cy="80" r="42" fill="#ffb86b"/><path d="M0 150 60 100l50 40 40-25 50 40v45H0z" fill="#13233f"/></svg>',
+  );
+
+/** Stands in for the Rust side, for working on the interface in a browser. */
+export function installMocks() {
+  let settings: Settings = {
+    openOn: "hover", hoverDelayMs: 120, monitor: null, hideInFullscreen: true, startWithWindows: false,
+    shortcut: "Ctrl+Alt+N", clock24h: true, accent: "#7cc4ff", clipboardEnabled: true, clipboardLimit: 100,
+    tabs: (["music", "controls", "mixer", "clipboard", "shelf", "apps"] as const).map((id) => ({ id, visible: true })),
+  };
+  const media: Media = {
+    appId: "player", title: "Slow Morning Over the Bay", artist: "Sample Artist", album: "Sample Album", artwork: cover,
+    playing: true, canSeek: true, canNext: true, canPrevious: false, positionMs: 83_000, measuredAt: Date.now(), durationMs: 214_000,
+  };
+  const controls: Controls = { wifi: true, bluetooth: false, darkMode: true, microphoneMuted: false, output: { volume: 0.62, muted: false } };
+  const mixer: MixerEntry[] = [
+    { id: "C:\\browser.exe", name: "Browser", volume: 1, muted: false },
+    { id: "C:\\player.exe", name: "Music Player", volume: 0.45, muted: false },
+    { id: "system", name: "System sounds", volume: 0.3, muted: true },
+  ];
+  let clips: Clip[] = [
+    { id: 1, kind: "text", preview: "Rua das Flores, 120", length: 19, pinned: true, usedAt: Date.now() - 9e6 },
+    { id: 2, kind: "text", preview: "cargo test --target x86_64-pc-windows-msvc", length: 42, pinned: false, usedAt: Date.now() },
+    { id: 3, kind: "image", preview: cover, length: 900, pinned: false, usedAt: Date.now() - 3e5 },
+    { id: 4, kind: "text", preview: "A longer piece of text that wraps over several lines, to check that the card cuts it off neatly instead of growing past its place in the list.", length: 140, pinned: false, usedAt: Date.now() - 4e6 },
+  ];
+  let shelf: ShelfItem[] = [
+    { path: "C:\\Docs\\Invoice March.pdf", name: "Invoice March.pdf", folder: false, missing: false },
+    { path: "C:\\Docs\\Photos", name: "Photos", folder: true, missing: false },
+    { path: "C:\\Docs\\old draft with a long name.docx", name: "old draft with a long name.docx", folder: false, missing: true },
+  ];
+  const apps = ["Calculator", "Calendar", "Camera", "Clock", "File Explorer", "Mail", "Notepad", "Paint", "Photos", "Settings", "Terminal", "Visual Studio Code"].map((name) => ({ id: name, name }));
+  let pins: Pin[] = [{ id: "Terminal", name: "Terminal", kind: "app" }];
+
+  mockWindows("notch");
+  mockIPC(
+    (command, payload) => {
+      const args = (payload ?? {}) as Record<string, any>;
+      switch (command) {
+        case "get_settings": return settings;
+        case "save_settings": return (settings = args.settings);
+        case "get_media": return media;
+        case "media_action":
+          if (args.action.type === "toggle") media.playing = !media.playing;
+          if (args.action.type === "seek") media.positionMs = args.action.ms;
+          media.measuredAt = Date.now();
+          return void emit("media", { ...media });
+        case "get_controls": return structuredClone(controls);
+        case "set_output": return void Object.assign(controls.output!, args);
+        case "set_radio": return void ((controls as any)[args.radio] = args.on);
+        case "set_dark_mode": return void (controls.darkMode = args.on);
+        case "set_microphone_muted": return void (controls.microphoneMuted = args.muted);
+        case "get_brightness": return 70;
+        case "get_battery": return { percent: 84, charging: true };
+        case "get_mixer": return structuredClone(mixer);
+        case "set_app_volume": {
+          const { id, ...change } = args;
+          return void Object.assign(mixer.find((entry) => entry.id === id)!, change);
+        }
+        case "list_clips": return clips;
+        case "pin_clip": return void (clips = clips.map((c) => (c.id === args.id ? { ...c, pinned: args.pinned } : c)));
+        case "delete_clip": return void (clips = clips.filter((c) => c.id !== args.id));
+        case "clear_clips": return void (clips = clips.filter((c) => c.pinned));
+        case "list_shelf": return shelf;
+        case "remove_from_shelf": return void (shelf = shelf.filter((s) => s.path !== args.path));
+        case "clear_shelf": return void (shelf = []);
+        case "list_apps": return apps;
+        case "list_pins": return pins;
+        case "pin_app": return void (pins = [...pins, { id: args.id, name: args.name, kind: "app" }]);
+        case "unpin": return void (pins = pins.filter((p) => p.id !== args.id));
+        case "list_monitors": return [{ name: "1", label: "Display 1 (2560 × 1440)", primary: true }, { name: "2", label: "Display 2 (1920 × 1080)", primary: false }];
+        case "app_icon":
+        case "file_icon": throw "No icon in the browser";
+        default: return undefined;
+      }
+    },
+    { shouldMockEvents: true },
+  );
+
+  // The Rust side watches the cursor. Here the page does.
+  document.body.style.background = "linear-gradient(#5b7ba8, #b9c8d8)";
+  let inside = false;
+  window.addEventListener("mousemove", (e) => {
+    const now = !!(e.target as Element).closest?.(".notch");
+    if (now !== inside) void emit("notch-hover", (inside = now));
+  });
+}

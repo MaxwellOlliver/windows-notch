@@ -1,0 +1,116 @@
+use serde::{Deserialize, Serialize};
+
+pub const TABS: [&str; 6] = ["music", "controls", "mixer", "clipboard", "shelf", "apps"];
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub open_on: OpenOn,
+    pub hover_delay_ms: u32,
+    /// Monitor device name, or `None` for the main display.
+    pub monitor: Option<String>,
+    pub hide_in_fullscreen: bool,
+    pub start_with_windows: bool,
+    pub shortcut: String,
+    pub clock_24h: bool,
+    pub accent: String,
+    pub clipboard_enabled: bool,
+    pub clipboard_limit: u32,
+    /// Tab order. Hidden tabs keep their place.
+    pub tabs: Vec<TabSetting>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum OpenOn {
+    Hover,
+    Click,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct TabSetting {
+    pub id: String,
+    pub visible: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            open_on: OpenOn::Hover,
+            hover_delay_ms: 120,
+            monitor: None,
+            hide_in_fullscreen: true,
+            start_with_windows: false,
+            shortcut: "Ctrl+Alt+N".into(),
+            clock_24h: true,
+            accent: "#7cc4ff".into(),
+            clipboard_enabled: true,
+            clipboard_limit: 100,
+            tabs: TABS.iter().map(|id| TabSetting { id: (*id).into(), visible: true }).collect(),
+        }
+    }
+}
+
+impl Settings {
+    /// Clamps values and makes sure every known tab appears exactly once.
+    pub fn normalized(mut self) -> Self {
+        self.hover_delay_ms = self.hover_delay_ms.min(1000);
+        self.clipboard_limit = self.clipboard_limit.clamp(10, 500);
+        self.shortcut = self.shortcut.trim().to_owned();
+        let hex = self.accent.strip_prefix('#').unwrap_or_default();
+        if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            self.accent = Self::default().accent;
+        }
+        let mut seen = Vec::new();
+        self.tabs.retain(|tab| {
+            let keep = TABS.contains(&tab.id.as_str()) && !seen.contains(&tab.id);
+            seen.push(tab.id.clone());
+            keep
+        });
+        for id in TABS {
+            if !self.tabs.iter().any(|tab| tab.id == id) {
+                self.tabs.push(TabSetting { id: id.into(), visible: true });
+            }
+        }
+        if self.tabs.iter().all(|tab| !tab.visible) {
+            self.tabs[0].visible = true;
+        }
+        self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizing_repairs_bad_values() {
+        let tab = |id: &str, visible| TabSetting { id: id.into(), visible };
+        let fixed = Settings {
+            accent: "red;}".into(),
+            clipboard_limit: 0,
+            hover_delay_ms: 99_999,
+            tabs: vec![tab("shelf", false), tab("nope", true), tab("shelf", true)],
+            ..Settings::default()
+        }
+        .normalized();
+        assert_eq!(fixed.accent, "#7cc4ff");
+        assert_eq!((fixed.clipboard_limit, fixed.hover_delay_ms), (10, 1000));
+        assert_eq!(fixed.tabs.len(), TABS.len());
+        assert_eq!(fixed.tabs[0], tab("shelf", false));
+    }
+
+    #[test]
+    fn one_tab_always_stays_visible() {
+        let mut settings = Settings::default();
+        settings.tabs.iter_mut().for_each(|tab| tab.visible = false);
+        assert!(settings.normalized().tabs[0].visible);
+    }
+
+    #[test]
+    fn missing_fields_use_defaults() {
+        let settings: Settings = serde_json::from_str(r#"{"clock24h":false}"#).unwrap();
+        assert!(!settings.clock_24h);
+        assert_eq!(settings.shortcut, "Ctrl+Alt+N");
+    }
+}

@@ -1,0 +1,211 @@
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { BatteryCharging, BatteryMedium, Settings as SettingsIcon } from "lucide-react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, type Media, type Settings, type TabId } from "./lib/api";
+import { useLoad, useNow, useTauriEvent } from "./lib/hooks";
+import { IconButton, NotchContext } from "./lib/ui";
+import { Apps } from "./tabs/Apps";
+import { Clipboard } from "./tabs/Clipboard";
+import { Controls } from "./tabs/Controls";
+import { Mixer } from "./tabs/Mixer";
+import { Music } from "./tabs/Music";
+import { Preferences } from "./tabs/Preferences";
+import { Shelf } from "./tabs/Shelf";
+import { TABS } from "./tabs/tabs";
+
+type View = TabId | "settings";
+
+// Logical pixels. The open size must fit the window made in src-tauri/src/notch.rs.
+const CLOSED = { width: 190, height: 32 };
+const CLOSED_PLAYING = { width: 250, height: 32 };
+const OPEN = { width: 640, height: 300 };
+const CLOSE_DELAY = 300;
+
+export function App() {
+  const [settings, setSettings] = useState<Settings>();
+  const [media, setMedia] = useState<Media | null>(null);
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<View>("music");
+  const [message, setMessage] = useState<string | null>(null);
+  const [dropping, setDropping] = useState(false);
+  const [shelfVersion, setShelfVersion] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The notch has the keyboard, so leaving with the mouse must not close it. */
+  const held = useRef(false);
+
+  const notify = useCallback((text: unknown) => setMessage(String(text)), []);
+  const close = useCallback(async () => {
+    clearTimeout(timer.current);
+    setOpen(false);
+    setMessage(null);
+    held.current = false;
+    await api.releaseFocus().catch(() => {}); // The notch is already closed, so nothing is lost.
+  }, []);
+  const show = useCallback((next?: View) => {
+    clearTimeout(timer.current);
+    if (next) setView(next);
+    setOpen(true);
+    void api.takeFocus();
+  }, []);
+  const context = useMemo(
+    () => ({
+      notify,
+      close,
+      attempt: async (action: Promise<unknown>) => {
+        try {
+          await action;
+          return true;
+        } catch (error) {
+          notify(error);
+          return false;
+        }
+      },
+    }),
+    [notify, close],
+  );
+
+  useEffect(() => {
+    api.getSettings().then((loaded) => {
+      setSettings(loaded);
+      setView(loaded.tabs.find((tab) => tab.visible)!.id);
+    }, notify);
+    api.getMedia().then(setMedia, notify);
+  }, [notify]);
+
+  useTauriEvent<Media | null>("media", setMedia);
+  useTauriEvent<Settings>("settings", setSettings);
+  useTauriEvent<View | null>("open", (next) => show(next ?? undefined));
+  useTauriEvent("toggle", () => (open ? void close() : show()));
+  useTauriEvent<boolean>("notch-hover", (inside) => {
+    clearTimeout(timer.current);
+    if (inside && !open && settings?.openOn === "hover") {
+      timer.current = setTimeout(() => setOpen(true), settings.hoverDelayMs);
+    } else if (!inside && open && !held.current) {
+      timer.current = setTimeout(close, CLOSE_DELAY);
+    }
+  });
+
+  useTauriEvent<boolean>("notch-focus", (focused) => {
+    if (focused) {
+      held.current = true;
+      clearTimeout(timer.current);
+    } else if (held.current) {
+      void close();
+    }
+  });
+
+  useEffect(() => {
+    const stop = getCurrentWebview().onDragDropEvent(({ payload }) => {
+      setDropping(payload.type === "enter" || payload.type === "over");
+      if (payload.type === "enter") {
+        clearTimeout(timer.current);
+        setView("shelf");
+        setOpen(true);
+      }
+      if (payload.type === "leave" && !held.current) {
+        clearTimeout(timer.current);
+        timer.current = setTimeout(close, CLOSE_DELAY);
+      }
+      if (payload.type === "drop" && payload.paths.length) {
+        void context.attempt(api.addToShelf(payload.paths)).then(() => setShelfVersion((v) => v + 1));
+      }
+    });
+    return () => void stop.then((unlisten) => unlisten());
+  }, [context, close]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") void close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [close]);
+
+  useEffect(() => {
+    if (!message) return;
+    const hide = setTimeout(() => setMessage(null), 5000);
+    return () => clearTimeout(hide);
+  }, [message]);
+
+  const size = open ? OPEN : media?.playing ? CLOSED_PLAYING : CLOSED;
+  const ready = settings !== undefined;
+  useEffect(() => {
+    if (ready) void api.setNotchSize(size.width, size.height);
+  }, [ready, size.width, size.height]);
+
+  if (!settings) return null;
+
+  const visible = settings.tabs.filter((tab) => tab.visible).map((tab) => tab.id);
+  // Dropped files open the shelf even when its tab is hidden.
+  const current = view === "settings" || view === "shelf" || visible.includes(view) ? view : visible[0];
+
+  return (
+    <NotchContext value={context}>
+      <main
+        className={`notch ${open ? "open" : "closed"}`}
+        style={{ width: size.width, height: size.height, "--accent": settings.accent } as CSSProperties}
+        onClick={open ? undefined : () => setOpen(true)}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        {open ? (
+          <div className="content">
+            <nav>
+              {visible.map((id) => (
+                <IconButton key={id} icon={TABS[id].icon} label={TABS[id].label} active={current === id} onClick={() => setView(id)} />
+              ))}
+              <Status clock24h={settings.clock24h} />
+              <IconButton icon={SettingsIcon} label="Settings" active={current === "settings"} onClick={() => setView("settings")} />
+            </nav>
+            <section className="panel" key={current}>
+              {current === "music" && <Music media={media} />}
+              {current === "controls" && <Controls />}
+              {current === "mixer" && <Mixer />}
+              {current === "clipboard" && <Clipboard enabled={settings.clipboardEnabled} />}
+              {current === "shelf" && <Shelf version={shelfVersion} dropping={dropping} />}
+              {current === "apps" && <Apps />}
+              {current === "settings" && <Preferences settings={settings} onSaved={setSettings} />}
+            </section>
+            {message && <p className="message" role="status" onClick={() => setMessage(null)}>{message}</p>}
+          </div>
+        ) : (
+          <Closed media={media} clock24h={settings.clock24h} />
+        )}
+      </main>
+    </NotchContext>
+  );
+}
+
+function useTime(clock24h: boolean) {
+  // Checking every few seconds keeps the minute change close to the system clock.
+  const now = useNow(5000);
+  return new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !clock24h });
+}
+
+function Closed({ media, clock24h }: { media: Media | null; clock24h: boolean }) {
+  const time = useTime(clock24h);
+  if (!media?.playing) return <div className="summary idle">{time}</div>;
+  return (
+    <div className="summary">
+      {media.artwork ? <img src={media.artwork} alt="" draggable={false} /> : <span className="dot" />}
+      <span className="title">{media.title}</span>
+      <span className="bars" aria-hidden><i /><i /><i /></span>
+    </div>
+  );
+}
+
+function Status({ clock24h }: { clock24h: boolean }) {
+  const time = useTime(clock24h);
+  // Desktops have no battery, and a failed reading is not worth a message.
+  const { value: battery } = useLoad(api.getBattery, () => {}, 30_000);
+  return (
+    <div className="status">
+      {battery && (
+        <span>
+          {battery.charging ? <BatteryCharging size={16} /> : <BatteryMedium size={16} />}
+          {battery.percent}%
+        </span>
+      )}
+      <time>{time}</time>
+    </div>
+  );
+}
