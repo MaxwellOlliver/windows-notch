@@ -156,8 +156,8 @@ export function App() {
       >
         {open ? (
           <div className="content">
-            <nav style={{ "--tab": visible.indexOf(current) } as CSSProperties}>
-              {visible.includes(current) && <span className="tab-mark" />}
+            <nav>
+              {visible.includes(current) && <TabMark index={visible.indexOf(current)} />}
               {visible.map((id) => (
                 <IconButton key={id} icon={TABS[id].icon} label={TABS[id].label} active={current === id} onClick={() => { setView(id); clearMessage(); }} />
               ))}
@@ -184,6 +184,13 @@ export function App() {
       </main>
     </NotchContext>
   );
+}
+
+/** The background of the tab in use. Its front edge leads and its back edge follows, so it stretches on the way. */
+function TabMark({ index }: { index: number }) {
+  const [move, setMove] = useState({ index, back: false });
+  if (move.index !== index) setMove({ index, back: index < move.index });
+  return <span className={`tab-mark ${move.back ? "back" : ""}`} style={{ "--tab": index } as CSSProperties} />;
 }
 
 function useTime(clock24h: boolean) {
