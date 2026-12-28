@@ -57,8 +57,15 @@ export function installMocks() {
     sendDiscord();
   }, 900);
 
+  // ?slow keeps every tab loading for a while, ?broken fails their loading, ?refused fails every action.
+  const reads = /^(get|list)_(?!settings|media|battery)/;
+  const quiet = /^(get_|list_|take_focus|release_focus|set_notch_size|plugin:)/;
+
   mockIPC(
-    (command, payload) => {
+    async (command, payload) => {
+      if (location.search === "?slow" && reads.test(command)) await new Promise((done) => setTimeout(done, 4000));
+      if (location.search === "?broken" && reads.test(command)) throw "Windows did not answer in time";
+      if (location.search === "?refused" && !quiet.test(command)) throw "Windows did not allow this. Check that the device is plugged in and try again.";
       const args = (payload ?? {}) as Record<string, any>;
       switch (command) {
         case "get_settings": return settings;

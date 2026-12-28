@@ -16,6 +16,9 @@ export function useTauriEvent<T>(name: string, handler: (payload: T) => void) {
 /** Loads a value on mount, on `refresh`, and every `everyMs` while mounted. */
 export function useLoad<T>(load: () => Promise<T>, onError: (error: unknown) => void, everyMs?: number) {
   const [value, setValue] = useState<T>();
+  const [error, setError] = useState<string>();
+  /** Keeps a repeating load from reporting the same trouble every time. */
+  const failing = useRef(false);
   const latest = useRef({ load, onError });
   useEffect(() => {
     latest.current = { load, onError };
@@ -27,11 +30,22 @@ export function useLoad<T>(load: () => Promise<T>, onError: (error: unknown) => 
     try {
       const next = await latest.current.load();
       // A slower, older answer must not overwrite a newer one.
-      if (mine === run.current) setValue(next);
-    } catch (error) {
-      if (mine === run.current) latest.current.onError(error);
+      if (mine !== run.current) return;
+      failing.current = false;
+      setError(undefined);
+      setValue(next);
+    } catch (reason) {
+      if (mine !== run.current) return;
+      setError(String(reason));
+      if (!failing.current) latest.current.onError(reason);
+      failing.current = true;
     }
   }, []);
+  /** Forgets the last error, so the wait shows again. */
+  const retry = useCallback(() => {
+    setError(undefined);
+    return refresh();
+  }, [refresh]);
 
   useEffect(() => {
     void refresh();
@@ -42,7 +56,7 @@ export function useLoad<T>(load: () => Promise<T>, onError: (error: unknown) => 
     };
   }, [refresh, everyMs]);
 
-  return { value, setValue, refresh };
+  return { value, setValue, error, refresh, retry };
 }
 
 /** Sends slider values at a steady pace and always sends the last one. */

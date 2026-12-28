@@ -1,12 +1,19 @@
-import { createContext, type ComponentType, type CSSProperties, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, type ComponentType, type CSSProperties, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { Check, Search, TriangleAlert } from "lucide-react";
 import { api } from "./api";
+import { useLoad } from "./hooks";
 
 /** A Lucide icon, or one of our own that takes the same basics. */
 export type Icon = ComponentType<{ size?: number | string; strokeWidth?: number | string }>;
 
+export interface Notice {
+  text: string;
+  kind: "error" | "done";
+}
+
 interface NotchContext {
-  /** Shows a short message at the bottom of the open notch. */
-  notify: (message: unknown) => void;
+  /** Shows a short message below the notch's content. An error, unless told otherwise. */
+  notify: (message: unknown, kind?: Notice["kind"]) => void;
   /** Runs a command and shows its error, if any. Resolves to whether it worked. */
   attempt: (action: Promise<unknown>) => Promise<boolean>;
   /** Closes the notch. Resolves once the keyboard is back with the previous window. */
@@ -46,14 +53,19 @@ export function IconButton(props: {
   );
 }
 
-export function Slider(props: {
+interface SliderProps {
   label: string;
   value: number;
   max?: number;
   disabled?: boolean;
   onChange: (value: number) => void;
   onCommit?: (value: number) => void;
-}) {
+}
+
+const fill = (value: number, max = 100) => ({ "--fill": `${max ? (value / max) * 100 : 0}%` }) as CSSProperties;
+
+/** A thin line that thickens under the mouse, for a position in time. */
+export function Slider(props: SliderProps) {
   const { value, max = 100, onCommit } = props;
   const commit = onCommit && ((e: { currentTarget: HTMLInputElement }) => onCommit(+e.currentTarget.value));
   return (
@@ -65,7 +77,7 @@ export function Slider(props: {
       max={max}
       value={value}
       disabled={props.disabled}
-      style={{ "--fill": `${max ? (value / max) * 100 : 0}%` } as CSSProperties}
+      style={fill(value, max)}
       onChange={(e) => props.onChange(+e.target.value)}
       onPointerUp={commit}
       onKeyUp={commit}
@@ -73,30 +85,101 @@ export function Slider(props: {
   );
 }
 
-/** A text field that borrows the keyboard from the active window while it is in use. */
-export function SearchField(props: { value: string; placeholder: string; onChange: (value: string) => void }) {
+/** A capsule that fills up, with its name and percentage inside. */
+export function LevelSlider(props: { label: string; name?: string; icon?: ReactNode; value: number; muted?: boolean; onChange: (value: number) => void }) {
+  const { label, name = label, icon, value, muted } = props;
   return (
-    <input
-      className="search"
-      type="text"
-      spellCheck={false}
-      value={props.value}
-      placeholder={props.placeholder}
-      aria-label={props.placeholder}
-      onPointerDown={() => void api.takeFocus()}
-      onChange={(e) => props.onChange(e.target.value)}
-    />
+    <div className={`level ${muted ? "muted" : ""}`} style={fill(value)}>
+      <input type="range" aria-label={label} min={0} max={100} value={value} onChange={(e) => props.onChange(+e.target.value)} />
+      <span className="level-name" title={name}>{icon}<span>{name}</span></span>
+      <output>{muted ? "Muted" : value}</output>
+    </div>
   );
 }
 
-export function Empty(props: { icon: Icon; title: string; children?: ReactNode }) {
+/** A text field that borrows the keyboard from the active window while it is in use. */
+export function SearchField(props: { value: string; placeholder: string; onChange: (value: string) => void }) {
+  return (
+    <label className="search">
+      <Search size={15} />
+      <input
+        type="text"
+        spellCheck={false}
+        value={props.value}
+        placeholder={props.placeholder}
+        aria-label={props.placeholder}
+        onPointerDown={() => void api.takeFocus()}
+        onChange={(e) => props.onChange(e.target.value)}
+      />
+    </label>
+  );
+}
+
+export function Empty(props: { icon: Icon; title: string; tone?: "error"; busy?: boolean; action?: ReactNode; children?: ReactNode }) {
   const Glyph = props.icon;
   return (
-    <div className="empty">
-      <Glyph size={26} strokeWidth={1.5} />
+    <div className={`empty ${props.tone ?? ""}`} role={props.tone === "error" ? "alert" : undefined}>
+      <span className={`disc ${props.busy ? "busy" : ""}`}><Glyph size={24} strokeWidth={1.5} /></span>
       <strong>{props.title}</strong>
       {props.children && <span>{props.children}</span>}
+      {props.action}
     </div>
+  );
+}
+
+/** Loads what a tab shows. The first failure belongs to `Waiting`, and later ones become a message. */
+export function useTabLoad<T>(load: () => Promise<T>, everyMs?: number) {
+  const { notify } = useNotch();
+  const loaded = useRef(false);
+  const result = useLoad(load, (error) => loaded.current && notify(error), everyMs);
+  useEffect(() => {
+    loaded.current = result.value !== undefined;
+  });
+  return result;
+}
+
+/** Fills a tab until its content is there: placeholders in its shape, or what went wrong. */
+export function Waiting(props: { what: string; error?: string; retry: () => void; children: ReactNode }) {
+  if (props.error === undefined) {
+    return <div className="skeleton" role="status" aria-label={`Loading ${props.what}`}>{props.children}</div>;
+  }
+  return (
+    <Empty
+      icon={TriangleAlert} tone="error" title={`Could not load ${props.what}`}
+      action={<button type="button" className="main-button" onClick={props.retry}>Try again</button>}
+    >
+      {props.error}
+    </Empty>
+  );
+}
+
+/** Placeholder blocks. The order sets when each one pulses. */
+export function Blocks({ count, className }: { count: number; className: string }) {
+  return (
+    <div className={className}>
+      {Array.from({ length: count }, (_, i) => <i key={i} style={{ "--order": i } as CSSProperties} />)}
+    </div>
+  );
+}
+
+const READING_TIME = { error: 8000, done: 3000 };
+
+/** Goes away by itself, but not while the mouse is on it. */
+export function Message({ notice, onDone }: { notice: Notice; onDone: () => void }) {
+  const [reading, setReading] = useState(false);
+  useEffect(() => {
+    if (reading) return;
+    const timer = setTimeout(onDone, READING_TIME[notice.kind]);
+    return () => clearTimeout(timer);
+  }, [notice, reading, onDone]);
+  return (
+    <p
+      className={`message ${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"} title={notice.text}
+      onPointerEnter={() => setReading(true)} onPointerLeave={() => setReading(false)}
+    >
+      {notice.kind === "error" ? <TriangleAlert size={15} /> : <Check size={15} />}
+      <span>{notice.text}</span>
+    </p>
   );
 }
 

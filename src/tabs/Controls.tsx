@@ -5,7 +5,7 @@ import {
 import { useEffect, useState } from "react";
 import { api, type Controls as State, type PowerAction } from "../lib/api";
 import { useLoad, useThrottled } from "../lib/hooks";
-import { IconButton, Slider, useNotch } from "../lib/ui";
+import { Blocks, IconButton, LevelSlider, useNotch, useTabLoad, Waiting } from "../lib/ui";
 
 const TOOLS: { id: string; label: string; icon: LucideIcon }[] = [
   { id: "snip", label: "Screenshot", icon: Camera },
@@ -23,22 +23,30 @@ const POWER: { id: PowerAction; label: string; icon: LucideIcon; confirm?: boole
   { id: "shutdown", label: "Shut down", icon: Power, confirm: true },
 ];
 
-function Toggle(props: { icon: LucideIcon; label: string; on: boolean; detail?: string; onClick: () => void; onMore?: () => void }) {
+function Toggle(props: { icon: LucideIcon; label: string; on: boolean; detail?: string; onClick: () => Promise<void>; onMore?: () => void }) {
   const Icon = props.icon;
+  const [busy, setBusy] = useState(false);
   return (
     <button
       type="button"
       className="toggle"
       aria-pressed={props.on}
+      aria-busy={busy}
       title={props.onMore ? `${props.label} (right-click for settings)` : props.label}
-      onClick={props.onClick}
+      onClick={async () => {
+        // Radios can take a moment, and a second click would undo the first.
+        if (busy) return;
+        setBusy(true);
+        await props.onClick();
+        setBusy(false);
+      }}
       onContextMenu={(e) => {
         e.preventDefault();
         props.onMore?.();
       }}
     >
-      <Icon size={18} />
-      <span>
+      <span className={`disc ${busy ? "busy" : ""}`}><Icon size={18} /></span>
+      <span className="toggle-name">
         {props.label}
         <small>{props.detail ?? (props.on ? "On" : "Off")}</small>
       </span>
@@ -48,7 +56,7 @@ function Toggle(props: { icon: LucideIcon; label: string; on: boolean; detail?: 
 
 export function Controls() {
   const { attempt, notify, close } = useNotch();
-  const { value: state, setValue, refresh } = useLoad(api.getControls, notify, 3000);
+  const { value: state, setValue, refresh, error, retry } = useTabLoad(api.getControls, 3000);
   const { value: brightness, setValue: setBrightness } = useLoad(api.getBrightness, notify);
   const [confirming, setConfirming] = useState<PowerAction | null>(null);
 
@@ -61,7 +69,14 @@ export function Controls() {
     return () => clearTimeout(timer);
   }, [confirming]);
 
-  if (!state) return null;
+  if (!state) {
+    return (
+      <Waiting what="the controls" error={error} retry={() => void retry()}>
+        <Blocks className="toggles" count={4} />
+        <Blocks className="level-blocks" count={2} />
+      </Waiting>
+    );
+  }
 
   /** Shows the change at once, then reads back what Windows did. */
   const change = async (next: Partial<State>, action: Promise<void>) => {
@@ -81,51 +96,52 @@ export function Controls() {
         {wifi !== null && (
           <Toggle
             icon={Wifi} label="Wi-Fi" on={wifi} onMore={() => void tool("wifi")}
-            onClick={() => void change({ wifi: !wifi }, api.setRadio("wifi", !wifi))}
+            onClick={() => change({ wifi: !wifi }, api.setRadio("wifi", !wifi))}
           />
         )}
         {bluetooth !== null && (
           <Toggle
             icon={Bluetooth} label="Bluetooth" on={bluetooth} onMore={() => void tool("bluetooth")}
-            onClick={() => void change({ bluetooth: !bluetooth }, api.setRadio("bluetooth", !bluetooth))}
+            onClick={() => change({ bluetooth: !bluetooth }, api.setRadio("bluetooth", !bluetooth))}
           />
         )}
         {microphoneMuted !== null && (
           <Toggle
             icon={microphoneMuted ? MicOff : Mic} label="Microphone" on={!microphoneMuted}
             detail={microphoneMuted ? "Muted" : "On"} onMore={() => void tool("sound")}
-            onClick={() => void change({ microphoneMuted: !microphoneMuted }, api.setMicrophoneMuted(!microphoneMuted))}
+            onClick={() => change({ microphoneMuted: !microphoneMuted }, api.setMicrophoneMuted(!microphoneMuted))}
           />
         )}
         <Toggle
           icon={SunMoon} label="Dark mode" on={darkMode}
-          onClick={() => void change({ darkMode: !darkMode }, api.setDarkMode(!darkMode))}
+          onClick={() => change({ darkMode: !darkMode }, api.setDarkMode(!darkMode))}
         />
       </div>
 
       <div className="levels">
         {output && (
-          <div className="level">
+          <div className="level-row">
             <IconButton
+              className={output.muted ? "round silenced" : "round"}
               icon={output.muted ? VolumeX : Volume2}
               label={output.muted ? "Unmute" : "Mute"}
               onClick={() => void change({ output: { ...output, muted: !output.muted } }, api.setOutput({ muted: !output.muted }))}
             />
-            <Slider
+            <LevelSlider
               label="Volume"
+              muted={output.muted}
               value={Math.round(output.volume * 100)}
               onChange={(v) => {
                 setValue({ ...state, output: { ...output, volume: v / 100 } });
                 void sendVolume(v / 100);
               }}
             />
-            <output>{Math.round(output.volume * 100)}</output>
           </div>
         )}
         {brightness != null && (
-          <div className="level">
-            <IconButton icon={Sun} label="Display settings" onClick={() => void tool("display")} />
-            <Slider
+          <div className="level-row">
+            <IconButton className="round" icon={Sun} label="Display settings" onClick={() => void tool("display")} />
+            <LevelSlider
               label="Brightness"
               value={brightness}
               onChange={(v) => {
@@ -133,7 +149,6 @@ export function Controls() {
                 void sendBrightness(v);
               }}
             />
-            <output>{brightness}</output>
           </div>
         )}
       </div>

@@ -35,7 +35,7 @@ Discord only lets the application's owner and the testers they invite use this, 
 - `src-tauri/src/{media,audio,controls,clipboard,shelf,apps,discord}.rs`: one module per feature
 - `src-tauri/src/db.rs`: all SQLite access and migrations
 - `src/App.tsx`: open and closed states, and the tab bar
-- `src/Preferences.tsx`: the settings window (`/?settings` in a browser)
+- `src/Preferences.tsx`: the settings window (`/?settings` in a browser). `/?slow`, `/?broken` and `/?refused` show the loading and error states
 - `src/tabs/`: one component per tab
 
 To add a tab, add a Rust module and its commands in `lib.rs`, its id in `settings.rs`, and a component in `src/tabs/`.

@@ -2,8 +2,7 @@ import { startDrag } from "@crabnebula/tauri-plugin-drag";
 import { File, FileX, Folder, FolderOpen, Inbox, Pin, Trash2, X } from "lucide-react";
 import { useRef } from "react";
 import { api, type ShelfItem } from "../lib/api";
-import { useLoad } from "../lib/hooks";
-import { Empty, IconButton, RemoteIcon, useNotch } from "../lib/ui";
+import { Blocks, Empty, IconButton, RemoteIcon, useNotch, useTabLoad, Waiting } from "../lib/ui";
 
 // The drag needs a picture next to the cursor. One clear pixel leaves only the Windows cursor.
 const NO_IMAGE =
@@ -17,10 +16,12 @@ export function Shelf({ version, dropping }: { version: number; dropping: boolea
 
 function ShelfItems({ dropping }: { dropping: boolean }) {
   const { attempt, notify } = useNotch();
-  const { value: items, refresh } = useLoad(api.listShelf, notify);
+  const { value: items, refresh, error, retry } = useTabLoad(api.listShelf);
   const press = useRef<{ x: number; y: number } | null>(null);
 
-  if (!items) return null;
+  if (!items) {
+    return <Waiting what="the shelf" error={error} retry={() => void retry()}><Blocks className="tiles" count={12} /></Waiting>;
+  }
   if (!items.length || dropping) {
     return (
       <div className={`drop ${dropping ? "ready" : ""}`}>
@@ -84,7 +85,7 @@ function ShelfItems({ dropping }: { dropping: boolean }) {
                   <IconButton icon={FolderOpen} label="Show in folder" size={12} onClick={() => void attempt(api.revealPath(item.path))} />
                   <IconButton
                     icon={Pin} label="Pin to launcher" size={12}
-                    onClick={() => void attempt(api.pinPath(item.path)).then((ok) => ok && notify(`${item.name} is in the launcher`))}
+                    onClick={() => void attempt(api.pinPath(item.path)).then((ok) => ok && notify(`${item.name} is in the launcher`, "done"))}
                   />
                 </>
               )}

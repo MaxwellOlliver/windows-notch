@@ -33,7 +33,7 @@ export function Music({ media }: { media: Media | null }) {
 
   return (
     <div className="music">
-      <div className="artwork">
+      <div className={`artwork ${media.playing ? "" : "paused"}`}>
         {media.artwork ? <img src={media.artwork} alt="" draggable={false} /> : <Music2 size={44} strokeWidth={1.25} />}
       </div>
       <div className="track">

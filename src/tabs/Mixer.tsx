@@ -1,8 +1,8 @@
 import { AppWindow, SlidersHorizontal, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { api, type Level, type MixerEntry } from "../lib/api";
-import { useLoad, useThrottled } from "../lib/hooks";
-import { Empty, IconButton, RemoteIcon, Slider, useNotch } from "../lib/ui";
+import { useThrottled } from "../lib/hooks";
+import { Blocks, Empty, IconButton, LevelSlider, RemoteIcon, useNotch, useTabLoad, Waiting } from "../lib/ui";
 
 function Row({ entry, onChange }: { entry: MixerEntry; onChange: (change: Partial<Level>) => void }) {
   const { attempt } = useNotch();
@@ -13,24 +13,21 @@ function Row({ entry, onChange }: { entry: MixerEntry; onChange: (change: Partia
   const percent = Math.round(entry.volume * 100);
   return (
     <li>
-      <span className="row-icon">
-        {entry.id === "system" ? (
-          <AppWindow size={20} strokeWidth={1.5} />
-        ) : (
-          <RemoteIcon id={entry.id} load={() => api.appIcon(entry.id, true)} fallback={AppWindow} />
-        )}
-      </span>
-      <span className="row-name" title={entry.name}>{entry.name}</span>
-      <Slider
+      <LevelSlider
         label={`${entry.name} volume`}
+        name={entry.name}
+        icon={entry.id === "system"
+          ? <AppWindow size={20} strokeWidth={1.5} />
+          : <RemoteIcon id={entry.id} load={() => api.appIcon(entry.id, true)} fallback={AppWindow} />}
         value={percent}
+        muted={entry.muted}
         onChange={(v) => {
           onChange({ volume: v / 100 });
           void send(v / 100);
         }}
       />
-      <output>{percent}</output>
       <IconButton
+        className={entry.muted ? "round silenced" : "round"}
         icon={entry.muted ? VolumeX : Volume2}
         label={entry.muted ? `Unmute ${entry.name}` : `Mute ${entry.name}`}
         onClick={() => {
@@ -43,23 +40,23 @@ function Row({ entry, onChange }: { entry: MixerEntry; onChange: (change: Partia
 }
 
 export function Mixer() {
-  const { notify } = useNotch();
   const touched = useRef(0);
   const shown = useRef<MixerEntry[]>(undefined);
-  const { value: entries, setValue } = useLoad(
+  const { value: entries, setValue, error, retry } = useTabLoad(
     async (): Promise<MixerEntry[]> => {
       const next = await api.getMixer();
       // Do not fight a slider the user is moving right now.
       return Date.now() - touched.current < 600 && shown.current ? shown.current : next;
     },
-    notify,
     1000,
   );
   useEffect(() => {
     shown.current = entries;
   });
 
-  if (!entries) return null;
+  if (!entries) {
+    return <Waiting what="the volume mixer" error={error} retry={() => void retry()}><Blocks className="level-blocks" count={4} /></Waiting>;
+  }
   if (!entries.length) {
     return <Empty icon={SlidersHorizontal} title="No apps are using sound">Apps appear here when they play something.</Empty>;
   }

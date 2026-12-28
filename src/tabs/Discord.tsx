@@ -2,15 +2,15 @@ import { HeadphoneOff, Headphones, Mic, MicOff, PhoneOff } from "lucide-react";
 import { useState } from "react";
 import { api, type DiscordAction, type DiscordState } from "../lib/api";
 import { DiscordIcon } from "../lib/DiscordIcon";
-import { useLoad, useTauriEvent } from "../lib/hooks";
-import { Empty, IconButton, useNotch } from "../lib/ui";
+import { useTauriEvent } from "../lib/hooks";
+import { Blocks, Empty, IconButton, useNotch, useTabLoad, Waiting } from "../lib/ui";
 
 /** How many people fit in the row. The rest become a "+N" circle. */
 const SHOWN = 5;
 
 export function Discord() {
-  const { attempt, notify } = useNotch();
-  const { value: discord, setValue } = useLoad(api.getDiscord, notify);
+  const { attempt } = useNotch();
+  const { value: discord, setValue, error, retry } = useTabLoad(api.getDiscord);
   const [busy, setBusy] = useState(false);
   useTauriEvent<DiscordState>("discord", setValue);
 
@@ -20,7 +20,9 @@ export function Discord() {
     setBusy(false);
   };
 
-  if (!discord) return null;
+  if (!discord) {
+    return <Waiting what="Discord" error={error} retry={() => void retry()}><Blocks className="caller-blocks" count={SHOWN} /></Waiting>;
+  }
   if (discord.status === "off") {
     return <Empty icon={DiscordIcon} title="Discord is not set up">Add DISCORD_CLIENT_ID to the .env file and build again.</Empty>;
   }
@@ -30,11 +32,13 @@ export function Discord() {
   if (discord.status !== "ready") {
     const waiting = discord.status === "signingIn";
     return (
-      <Empty icon={DiscordIcon} title={waiting ? "Accept in Discord" : "Sign in to Discord"}>
-        {waiting ? "Discord is asking whether Notch may see and control your calls." : discord.error ?? "Discord will ask you to allow it."}
-        {!waiting && (
+      <Empty
+        icon={DiscordIcon} title={waiting ? "Accept in Discord" : "Sign in to Discord"} busy={waiting || busy}
+        action={!waiting && (
           <button type="button" className="main-button" disabled={busy} onClick={() => void act({ type: "signIn" })}>Sign in</button>
         )}
+      >
+        {waiting ? "Discord is asking whether Notch may see and control your calls." : discord.error ?? "Discord will ask you to allow it."}
       </Empty>
     );
   }

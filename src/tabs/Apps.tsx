@@ -1,8 +1,7 @@
 import { AppWindow, Pin as PinIcon, PinOff } from "lucide-react";
 import { useState } from "react";
 import { api, type Pin } from "../lib/api";
-import { useLoad } from "../lib/hooks";
-import { IconButton, RemoteIcon, SearchField, useNotch } from "../lib/ui";
+import { Blocks, IconButton, RemoteIcon, SearchField, useNotch, useTabLoad, Waiting } from "../lib/ui";
 
 const MAX_RESULTS = 60;
 
@@ -15,11 +14,22 @@ function rank(name: string, query: string) {
 }
 
 export function Apps() {
-  const { attempt, notify, close } = useNotch();
-  const { value: apps } = useLoad(api.listApps, notify);
-  const { value: pins, refresh } = useLoad(api.listPins, notify);
+  const { attempt, close } = useNotch();
+  const { value: apps, error: appsError, retry: retryApps } = useTabLoad(api.listApps);
+  const { value: pins, refresh, error: pinsError, retry: retryPins } = useTabLoad(api.listPins);
   const [query, setQuery] = useState("");
-  if (!apps || !pins) return <p className="hint loading">Loading apps…</p>;
+  if (!apps || !pins) {
+    const retry = () => {
+      if (!apps) void retryApps();
+      if (!pins) void retryPins();
+    };
+    return (
+      <Waiting what="your apps" error={(apps ? undefined : appsError) ?? (pins ? undefined : pinsError)} retry={retry}>
+        <Blocks className="search-block" count={1} />
+        <Blocks className="tiles" count={12} />
+      </Waiting>
+    );
+  }
 
   const pinned = new Set(pins.map((p) => p.id));
   const all: Pin[] = [

@@ -1,8 +1,8 @@
-import { Check, ClipboardList, Pin, PinOff, Trash2, X } from "lucide-react";
+import { Check, ClipboardList, Pin, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Clip } from "../lib/api";
-import { useLoad, useTauriEvent } from "../lib/hooks";
-import { Empty, IconButton, SearchField, useNotch } from "../lib/ui";
+import { useTauriEvent } from "../lib/hooks";
+import { Blocks, Empty, IconButton, SearchField, useNotch, useTabLoad, Waiting } from "../lib/ui";
 
 function ago(time: number) {
   const minutes = Math.floor((Date.now() - time) / 60_000);
@@ -13,8 +13,8 @@ function ago(time: number) {
 }
 
 export function Clipboard({ enabled }: { enabled: boolean }) {
-  const { attempt, notify } = useNotch();
-  const { value: clips, refresh } = useLoad(api.listClips, notify);
+  const { attempt, close } = useNotch();
+  const { value: clips, refresh, error, retry } = useTabLoad(api.listClips);
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState<number | null>(null);
   useTauriEvent("clipboard", () => void refresh());
@@ -25,12 +25,27 @@ export function Clipboard({ enabled }: { enabled: boolean }) {
     return () => clearTimeout(timer);
   }, [copied]);
 
-  if (!clips) return null;
+  const openSettings = async () => {
+    if (await attempt(api.openSettings())) await close();
+  };
+  if (!clips) {
+    return (
+      <Waiting what="the clipboard history" error={error} retry={() => void retry()}>
+        <Blocks className="search-block" count={1} />
+        <Blocks className="clips" count={6} />
+      </Waiting>
+    );
+  }
   if (!clips.length) {
     return enabled ? (
       <Empty icon={ClipboardList} title="Nothing copied yet">Text and pictures you copy are kept here, encrypted.</Empty>
     ) : (
-      <Empty icon={ClipboardList} title="Clipboard history is off">Turn it on in settings.</Empty>
+      <Empty
+        icon={ClipboardList} title="Clipboard history is off"
+        action={<button type="button" className="main-button" onClick={() => void openSettings()}>Open settings</button>}
+      >
+        Turn on “Save clipboard history” to keep what you copy.
+      </Empty>
     );
   }
 
@@ -54,14 +69,14 @@ export function Clipboard({ enabled }: { enabled: boolean }) {
       </div>
       <ul className="clips">
         {shown.map((clip) => (
-          <li key={clip.id} className={clip.pinned ? "pinned" : undefined}>
+          <li key={clip.id} className={`${clip.pinned ? "pinned" : ""} ${copied === clip.id ? "copied" : ""}`}>
             <button type="button" className="clip" title="Copy again" onClick={() => void copy(clip)}>
               {clip.kind === "image" ? <img src={clip.preview} alt="Copied picture" draggable={false} /> : <span>{clip.preview.trim()}</span>}
             </button>
             <footer>
               {copied === clip.id ? <em><Check size={12} /> Copied</em> : <small>{ago(clip.usedAt)}</small>}
               <IconButton
-                icon={clip.pinned ? PinOff : Pin} label={clip.pinned ? "Unpin" : "Pin"} size={13}
+                icon={Pin} label={clip.pinned ? "Unpin" : "Pin"} size={13}
                 onClick={() => void change(api.pinClip(clip.id, !clip.pinned))}
               />
               <IconButton icon={X} label="Delete" size={13} onClick={() => void change(api.deleteClip(clip.id))} />

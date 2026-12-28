@@ -1,9 +1,9 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ChevronDown, ChevronUp, Minus, X } from "lucide-react";
-import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from "react";
 import { api, type Settings } from "./lib/api";
 import { useLoad, useTauriEvent } from "./lib/hooks";
-import { IconButton } from "./lib/ui";
+import { IconButton, Message, type Notice } from "./lib/ui";
 import { TABS } from "./tabs/tabs";
 
 const ACCENTS = ["#7cc4ff", "#8be0a4", "#ffb86b", "#ff8fa3", "#c4a7ff", "#f2f2f2"];
@@ -45,18 +45,20 @@ function TitleBar({ onError }: { onError: (error: unknown) => void }) {
 /** Everything in the settings window. */
 export function PreferencesWindow() {
   const [settings, setSettings] = useState<Settings>();
-  const [message, setMessage] = useState<string | null>(null);
-  const notify = (text: unknown) => setMessage(String(text));
+  const [message, setMessage] = useState<Notice | null>(null);
+  const notify = useCallback((text: string | null) => setMessage(text === null ? null : { text, kind: "error" }), []);
+  const fail = useCallback((error: unknown) => notify(String(error)), [notify]);
+  const clearMessage = useCallback(() => notify(null), [notify]);
 
-  useEffect(() => void api.getSettings().then(setSettings, notify), []);
+  useEffect(() => void api.getSettings().then(setSettings, fail), [fail]);
   // The tray can change settings too.
   useTauriEvent<Settings>("settings", setSettings);
 
   return (
     <main className="settings-window" style={settings && ({ "--accent": settings.accent } as CSSProperties)}>
-      <TitleBar onError={notify} />
-      {settings && <Preferences settings={settings} onSaved={setSettings} notify={setMessage} />}
-      {message && <p className="message" role="status" onClick={() => setMessage(null)}>{message}</p>}
+      <TitleBar onError={fail} />
+      {settings && <Preferences settings={settings} onSaved={setSettings} notify={notify} />}
+      {message && <Message notice={message} onDone={clearMessage} />}
     </main>
   );
 }

@@ -3,7 +3,7 @@ import { BatteryCharging, BatteryMedium, Settings as SettingsIcon } from "lucide
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Media, type Settings, type TabId } from "./lib/api";
 import { useLoad, useNow, useTauriEvent } from "./lib/hooks";
-import { IconButton, NotchContext } from "./lib/ui";
+import { IconButton, Message, type Notice, NotchContext } from "./lib/ui";
 import { Apps } from "./tabs/Apps";
 import { Clipboard } from "./tabs/Clipboard";
 import { Controls } from "./tabs/Controls";
@@ -16,7 +16,10 @@ import { TABS } from "./tabs/tabs";
 // Logical pixels. The open size must fit the window made in src-tauri/src/notch.rs.
 const CLOSED = { width: 126, height: 36 };
 const CLOSED_PLAYING = { width: 250, height: 36 };
+const CLOSED_MESSAGE = { width: 480, height: 36 };
 const OPEN = { width: 640, height: 300 };
+/** The open notch grows by this much to show a message, so it never covers a button. */
+const MESSAGE_HEIGHT = 54;
 /** Space between the top of the screen and the pill. */
 const GAP = 8;
 const CLOSE_DELAY = 300;
@@ -26,14 +29,15 @@ export function App() {
   const [media, setMedia] = useState<Media | null>(null);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<TabId>("music");
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Notice | null>(null);
   const [dropping, setDropping] = useState(false);
   const [shelfVersion, setShelfVersion] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** The notch has the keyboard, so leaving with the mouse must not close it. */
   const held = useRef(false);
 
-  const notify = useCallback((text: unknown) => setMessage(String(text)), []);
+  const notify = useCallback((text: unknown, kind: Notice["kind"] = "error") => setMessage({ text: String(text), kind }), []);
+  const clearMessage = useCallback(() => setMessage(null), []);
   const close = useCallback(async () => {
     clearTimeout(timer.current);
     setOpen(false);
@@ -53,6 +57,8 @@ export function App() {
       attempt: async (action: Promise<unknown>) => {
         try {
           await action;
+          // Whatever went wrong before, it works now.
+          setMessage((shown) => (shown?.kind === "error" ? null : shown));
           return true;
         } catch (error) {
           notify(error);
@@ -67,8 +73,8 @@ export function App() {
     api.getSettings().then((loaded) => {
       setSettings(loaded);
       setView(loaded.tabs.find((tab) => tab.visible)!.id);
-    }, notify);
-    api.getMedia().then(setMedia, notify);
+    }, (error) => notify(error));
+    api.getMedia().then(setMedia, (error) => notify(error));
   }, [notify]);
 
   useTauriEvent<Media | null>("media", setMedia);
@@ -120,13 +126,9 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [close]);
 
-  useEffect(() => {
-    if (!message) return;
-    const hide = setTimeout(() => setMessage(null), 5000);
-    return () => clearTimeout(hide);
-  }, [message]);
-
-  const size = open ? OPEN : media?.playing ? CLOSED_PLAYING : CLOSED;
+  const size = open
+    ? { width: OPEN.width, height: OPEN.height + (message ? MESSAGE_HEIGHT : 0) }
+    : message ? CLOSED_MESSAGE : media?.playing ? CLOSED_PLAYING : CLOSED;
   const ready = settings !== undefined;
   useEffect(() => {
     // The gap counts as part of the notch, so pushing the mouse against the screen edge opens it.
@@ -154,9 +156,10 @@ export function App() {
       >
         {open ? (
           <div className="content">
-            <nav>
+            <nav style={{ "--tab": visible.indexOf(current) } as CSSProperties}>
+              {visible.includes(current) && <span className="tab-mark" />}
               {visible.map((id) => (
-                <IconButton key={id} icon={TABS[id].icon} label={TABS[id].label} active={current === id} onClick={() => setView(id)} />
+                <IconButton key={id} icon={TABS[id].icon} label={TABS[id].label} active={current === id} onClick={() => { setView(id); clearMessage(); }} />
               ))}
               <Status clock24h={settings.clock24h} />
               <IconButton icon={SettingsIcon} label="Settings" onClick={() => void openSettings()} />
@@ -170,8 +173,11 @@ export function App() {
               {current === "apps" && <Apps />}
               {current === "discord" && <Discord />}
             </section>
-            {message && <p className="message" role="status" onClick={() => setMessage(null)}>{message}</p>}
+            {message && <Message notice={message} onDone={clearMessage} />}
           </div>
+        ) : message ? (
+          // Something the notch closed for did not work, such as opening an app.
+          <div className="summary"><Message notice={message} onDone={clearMessage} /></div>
         ) : (
           <Closed media={media} clock24h={settings.clock24h} />
         )}
