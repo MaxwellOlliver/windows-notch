@@ -40,11 +40,10 @@ button:disabled { opacity: 0.35; cursor: default; }
 .summary img, .summary .dot { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; flex: none; }
 .summary .dot { background: var(--accent); }
 .summary .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bars { display: flex; align-items: flex-end; gap: 2px; height: 12px; }
-.bars i { width: 3px; height: 100%; border-radius: 1px; background: var(--accent); transform-origin: bottom; animation: bars 1.2s steps(6) infinite alternate; }
-.bars i:nth-child(2) { animation-duration: 0.8s; animation-delay: -0.5s; }
-.bars i:nth-child(3) { animation-duration: 1s; animation-delay: -0.3s; }
-@keyframes bars { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
+/* Pills that grow up and down from the middle. Clipping keeps their ends round, which scaling
+   would squash. */
+.bars { display: flex; gap: 2px; height: 16px; flex: none; }
+.bars i { width: 3px; background: var(--accent); clip-path: inset(calc((1 - var(--level)) * 40%) 0 round 1.5px); transition: clip-path 80ms linear; }
 @keyframes appear { from { opacity: 0; } }
 
 /* Open. Fixed size, so text does not reflow while the notch grows. */
@@ -176,4 +175,5 @@ li:hover > .tile-actions, .tile-actions:focus-within { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .bars i { --level: 0.5 !important; }
 }

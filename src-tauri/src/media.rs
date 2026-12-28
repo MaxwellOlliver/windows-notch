@@ -52,6 +52,12 @@ pub struct MediaState {
 #[derive(Default)]
 pub struct Media(Mutex<Option<MediaState>>);
 
+impl Media {
+    pub fn playing(&self) -> bool {
+        self.0.lock().unwrap().as_ref().is_some_and(|media| media.playing)
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Change {
     Session,

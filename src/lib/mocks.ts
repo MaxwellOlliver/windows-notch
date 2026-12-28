@@ -86,6 +86,11 @@ export function installMocks() {
     { shouldMockEvents: true },
   );
 
+  // A beat twice a second.
+  setInterval(() => {
+    if (media.playing) void emit("level", Math.exp(-(Date.now() % 500) / 180) * (0.6 + Math.random() * 0.4));
+  }, 50);
+
   // The Rust side watches the cursor. Here the page does.
   document.body.style.background = "linear-gradient(#5b7ba8, #b9c8d8)";
   let inside = false;

@@ -191,8 +191,22 @@ function Closed({ media, clock24h }: { media: Media | null; clock24h: boolean })
     <div className="summary">
       {media.artwork ? <img src={media.artwork} alt="" draggable={false} /> : <span className="dot" />}
       <span className="title">{media.title}</span>
-      <span className="bars" aria-hidden><i /><i /><i /></span>
+      <Bars />
     </div>
+  );
+}
+
+/** How many readings each bar lags behind, so sound ripples out from the middle. */
+const BAR_DELAYS = [2, 0, 1, 3];
+
+/** Follows the live sound level, sent by src-tauri/src/audio.rs. */
+function Bars() {
+  const [levels, setLevels] = useState([0, 0, 0, 0]);
+  useTauriEvent<number>("level", (level) => setLevels((recent) => [level, ...recent.slice(0, 3)]));
+  return (
+    <span className="bars" aria-hidden>
+      {BAR_DELAYS.map((delay) => <i key={delay} style={{ "--level": levels[delay] } as CSSProperties} />)}
+    </span>
   );
 }
 

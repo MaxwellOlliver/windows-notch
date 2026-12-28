@@ -68,6 +68,12 @@ impl Default for Notch {
     }
 }
 
+impl Notch {
+    pub fn hidden(&self) -> bool {
+        self.hidden.load(Ordering::Relaxed)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Screen {
     x: i32,

@@ -175,6 +175,7 @@ fn setup(app: &AppHandle) -> Result<()> {
     let window = notch::create(app)?;
     notch::watch(app.clone(), window);
     media::watch(app.clone());
+    audio::watch_level(app.clone());
     clipboard::watch(app.clone());
     Ok(())
 }
