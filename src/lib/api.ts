@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 // These types mirror the structs in src-tauri/src.
 
-export type TabId = "music" | "controls" | "mixer" | "clipboard" | "shelf" | "apps";
+export type TabId = "music" | "controls" | "mixer" | "clipboard" | "shelf" | "apps" | "discord";
 
 export interface Settings {
   openOn: "hover" | "click";
@@ -93,6 +93,28 @@ export type MediaAction =
   | { type: "previous" }
   | { type: "seek"; ms: number };
 
+export interface DiscordUser {
+  id: string;
+  name: string;
+  avatar: string;
+  muted: boolean;
+  deafened: boolean;
+  speaking: boolean;
+}
+
+export interface DiscordState {
+  status: "off" | "closed" | "signedOut" | "signingIn" | "ready";
+  error: string | null;
+  call: { name: string; users: DiscordUser[] } | null;
+  muted: boolean;
+  deafened: boolean;
+}
+
+export type DiscordAction =
+  | { type: "signIn" }
+  | { type: "voice"; muted?: boolean; deafened?: boolean }
+  | { type: "leave" };
+
 export type PowerAction = "lock" | "sleep" | "restart" | "shutdown";
 
 export const api = {
@@ -123,6 +145,9 @@ export const api = {
   getBattery: () => invoke<Battery | null>("get_battery"),
   power: (action: PowerAction) => invoke<void>("power", { action }),
   openTool: (tool: string) => invoke<void>("open_tool", { tool }),
+
+  getDiscord: () => invoke<DiscordState>("get_discord"),
+  discordAction: (action: DiscordAction) => invoke<void>("discord_action", { action }),
 
   listClips: () => invoke<Clip[]>("list_clips"),
   copyClip: (id: number) => invoke<void>("copy_clip", { id }),

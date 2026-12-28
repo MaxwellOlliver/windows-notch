@@ -5,7 +5,7 @@ use crate::error::Result;
 
 const WINDOW_LABEL: &str = "settings";
 
-pub const TABS: [&str; 6] = ["music", "controls", "mixer", "clipboard", "shelf", "apps"];
+pub const TABS: [&str; 7] = ["music", "controls", "mixer", "clipboard", "shelf", "apps", "discord"];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -50,7 +50,7 @@ pub fn open_settings(app: AppHandle) -> Result<()> {
     }
     let window = WebviewWindowBuilder::new(&app, WINDOW_LABEL, WebviewUrl::default())
         .title("Notch settings")
-        .inner_size(760.0, 512.0)
+        .inner_size(760.0, 556.0)
         .min_inner_size(660.0, 360.0)
         .visible(false)
         // The page draws its own title bar.

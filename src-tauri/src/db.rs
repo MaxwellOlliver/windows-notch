@@ -31,6 +31,8 @@ const MIGRATIONS: &[&str] = &["
         name TEXT NOT NULL,
         position INTEGER NOT NULL
     );
+", "
+    CREATE TABLE secrets (key TEXT PRIMARY KEY, value BLOB NOT NULL);
 "];
 
 pub struct Db(Mutex<Connection>);
@@ -110,6 +112,27 @@ impl Db {
              ON CONFLICT (key) DO UPDATE SET value = excluded.value",
             [serde_json::to_string(settings)?],
         )?;
+        Ok(())
+    }
+
+    /// A stored value that the caller has encrypted.
+    pub fn secret(&self, key: &str) -> Result<Option<Vec<u8>>> {
+        Ok(self
+            .conn()
+            .query_row("SELECT value FROM secrets WHERE key = ?1", [key], |r| r.get(0))
+            .optional()?)
+    }
+
+    /// Stores an encrypted value, or removes it.
+    pub fn set_secret(&self, key: &str, value: Option<&[u8]>) -> Result<()> {
+        match value {
+            Some(value) => self.conn().execute(
+                "INSERT INTO secrets (key, value) VALUES (?1, ?2)
+                 ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                params![key, value],
+            )?,
+            None => self.conn().execute("DELETE FROM secrets WHERE key = ?1", [key])?,
+        };
         Ok(())
     }
 
@@ -255,6 +278,16 @@ mod tests {
         let changed = Settings { clipboard_limit: 25, ..Settings::default() };
         db.save_settings(&changed).unwrap();
         assert_eq!(db.load_settings().unwrap(), changed);
+    }
+
+    #[test]
+    fn secrets_can_be_replaced_and_removed() {
+        let db = Db::in_memory();
+        db.set_secret("a", Some(b"one")).unwrap();
+        db.set_secret("a", Some(b"two")).unwrap();
+        assert_eq!(db.secret("a").unwrap().as_deref(), Some(b"two".as_slice()));
+        db.set_secret("a", None).unwrap();
+        assert_eq!(db.secret("a").unwrap(), None);
     }
 
     #[test]

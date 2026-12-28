@@ -7,6 +7,7 @@ import { IconButton, NotchContext } from "./lib/ui";
 import { Apps } from "./tabs/Apps";
 import { Clipboard } from "./tabs/Clipboard";
 import { Controls } from "./tabs/Controls";
+import { Discord } from "./tabs/Discord";
 import { Mixer } from "./tabs/Mixer";
 import { Music } from "./tabs/Music";
 import { Shelf } from "./tabs/Shelf";
@@ -167,6 +168,7 @@ export function App() {
               {current === "clipboard" && <Clipboard enabled={settings.clipboardEnabled} />}
               {current === "shelf" && <Shelf version={shelfVersion} dropping={dropping} />}
               {current === "apps" && <Apps />}
+              {current === "discord" && <Discord />}
             </section>
             {message && <p className="message" role="status" onClick={() => setMessage(null)}>{message}</p>}
           </div>

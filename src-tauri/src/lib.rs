@@ -8,6 +8,7 @@ mod audio;
 mod clipboard;
 mod controls;
 mod db;
+mod discord;
 mod error;
 mod media;
 mod notch;
@@ -37,6 +38,7 @@ pub struct AppState {
     notch: notch::Notch,
     media: media::Media,
     clipboard: clipboard::Clipboard,
+    discord: discord::Discord,
     apps: apps::Apps,
     shell: win::ShellThread,
 }
@@ -163,6 +165,7 @@ fn setup(app: &AppHandle) -> Result<()> {
         notch: Default::default(),
         media: Default::default(),
         clipboard: Default::default(),
+        discord: Default::default(),
         apps: Default::default(),
         shell: win::ShellThread::spawn(),
     });
@@ -177,6 +180,7 @@ fn setup(app: &AppHandle) -> Result<()> {
     media::watch(app.clone());
     audio::watch_level(app.clone());
     clipboard::watch(app.clone());
+    discord::watch(app.clone());
     Ok(())
 }
 
@@ -213,6 +217,8 @@ pub fn run() {
             controls::get_battery,
             controls::power,
             controls::open_tool,
+            discord::get_discord,
+            discord::discord_action,
             clipboard::list_clips,
             clipboard::copy_clip,
             clipboard::pin_clip,

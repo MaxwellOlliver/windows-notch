@@ -1,6 +1,6 @@
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import type { Clip, Controls, Media, MixerEntry, Pin, Settings, ShelfItem } from "./api";
+import type { Clip, Controls, DiscordState, Media, MixerEntry, Pin, Settings, ShelfItem } from "./api";
 
 const cover =
   "data:image/svg+xml," +
@@ -13,7 +13,7 @@ export function installMocks() {
   let settings: Settings = {
     openOn: "hover", hoverDelayMs: 120, monitor: null, hideInFullscreen: true, startWithWindows: false,
     shortcut: "Ctrl+Alt+N", clock24h: true, accent: "#7cc4ff", clipboardEnabled: true, clipboardLimit: 100,
-    tabs: (["music", "controls", "mixer", "clipboard", "shelf", "apps"] as const).map((id) => ({ id, visible: true })),
+    tabs: (["music", "controls", "mixer", "clipboard", "shelf", "apps", "discord"] as const).map((id) => ({ id, visible: true })),
   };
   const media: Media = {
     appId: "player", title: "Slow Morning Over the Bay", artist: "Sample Artist", album: "Sample Album", artwork: cover,
@@ -41,6 +41,22 @@ export function installMocks() {
 
   // The settings window is at http://localhost:1420/?settings.
   mockWindows(location.search === "?settings" ? "settings" : "notch");
+  const discord: DiscordState = {
+    status: "signedOut", error: null, muted: false, deafened: false,
+    call: {
+      name: "Lounge",
+      users: ["Ana", "Bo", "Someone with a long name", "Cy", "Dee"].map((name, i) => ({
+        id: String(i), name, avatar: cover, muted: i === 1, deafened: i === 3, speaking: false,
+      })),
+    },
+  };
+  const sendDiscord = () => void emit("discord", structuredClone(discord));
+  setInterval(() => {
+    if (discord.status !== "ready" || !discord.call) return;
+    for (const user of discord.call.users) user.speaking = !user.muted && !user.deafened && Math.random() < 0.4;
+    sendDiscord();
+  }, 900);
+
   mockIPC(
     (command, payload) => {
       const args = (payload ?? {}) as Record<string, any>;
@@ -65,6 +81,14 @@ export function installMocks() {
         case "set_app_volume": {
           const { id, ...change } = args;
           return void Object.assign(mixer.find((entry) => entry.id === id)!, change);
+        }
+        case "get_discord": return structuredClone(discord);
+        case "discord_action": {
+          const { type, ...change } = args.action;
+          if (type === "signIn") discord.status = "ready";
+          if (type === "voice") Object.assign(discord, change);
+          if (type === "leave") discord.call = null;
+          return sendDiscord();
         }
         case "list_clips": return clips;
         case "pin_clip": return void (clips = clips.map((c) => (c.id === args.id ? { ...c, pinned: args.pinned } : c)));

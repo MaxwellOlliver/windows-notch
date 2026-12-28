@@ -92,6 +92,7 @@ function Preferences({ settings, onSaved, notify }: {
     if (shortcut !== settings.shortcut && !(await save({ shortcut }))) setShortcut(settings.shortcut);
   };
 
+
   return (
     <div className="preferences">
       <div className="column">

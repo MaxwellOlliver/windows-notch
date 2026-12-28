@@ -18,10 +18,21 @@ cargo test             # from src-tauri
 
 Set `RUST_LOG=notch_lib=debug` for more logging in development.
 
+## Discord
+
+The Discord tab shows who is in your call, who is talking, and buttons for the microphone, sound and leaving. It talks to the Discord desktop app on the same PC, and needs a Discord application:
+
+1. Create an application at https://discord.com/developers/applications.
+2. On its OAuth2 page, add the redirect `http://localhost`, turn on **Public Client**, and save.
+3. Copy `.env.example` to `.env`, put the application ID in it, and build again. The ID is not a secret, and the client secret is not needed.
+4. Press **Sign in** on the Discord tab and accept in Discord.
+
+Discord only lets the application's owner and the testers they invite use this, unless Discord approves the application.
+
 ## Layout
 
 - `src-tauri/src/notch.rs`: window position, click-through, hover and full-screen detection
-- `src-tauri/src/{media,audio,controls,clipboard,shelf,apps}.rs`: one module per feature
+- `src-tauri/src/{media,audio,controls,clipboard,shelf,apps,discord}.rs`: one module per feature
 - `src-tauri/src/db.rs`: all SQLite access and migrations
 - `src/App.tsx`: open and closed states, and the tab bar
 - `src/Preferences.tsx`: the settings window (`/?settings` in a browser)
@@ -31,5 +42,5 @@ To add a tab, add a Rust module and its commands in `lib.rs`, its id in `setting
 
 ## Data
 
-Everything stays on the PC, in `%LOCALAPPDATA%\dev.maxwelloliver.notch\notch.db`. Clipboard entries are encrypted for the current Windows account. Copies that password managers mark as private are not saved. The shelf stores file paths, not files.
+Everything is stored on the PC, in `%LOCALAPPDATA%\dev.maxwelloliver.notch\notch.db`. Clipboard entries are encrypted for the current Windows account. Copies that password managers mark as private are not saved. The shelf stores file paths, not files. The Discord sign-in is encrypted too, and only the Discord tab uses the internet: for signing in and for profile pictures.
 # windows-notch

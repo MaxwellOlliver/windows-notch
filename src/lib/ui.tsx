@@ -1,6 +1,8 @@
-import type { LucideIcon } from "lucide-react";
-import { createContext, type CSSProperties, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, type ComponentType, type CSSProperties, type ReactNode, useContext, useEffect, useState } from "react";
 import { api } from "./api";
+
+/** A Lucide icon, or one of our own that takes the same basics. */
+export type Icon = ComponentType<{ size?: number | string; strokeWidth?: number | string }>;
 
 interface NotchContext {
   /** Shows a short message at the bottom of the open notch. */
@@ -20,7 +22,7 @@ export function useNotch() {
 }
 
 export function IconButton(props: {
-  icon: LucideIcon;
+  icon: Icon;
   label: string;
   onClick: () => void;
   active?: boolean;
@@ -28,7 +30,7 @@ export function IconButton(props: {
   size?: number;
   className?: string;
 }) {
-  const { icon: Icon, label, active, size = 16, className = "" } = props;
+  const { icon: Glyph, label, active, size = 16, className = "" } = props;
   return (
     <button
       type="button"
@@ -39,7 +41,7 @@ export function IconButton(props: {
       disabled={props.disabled}
       onClick={props.onClick}
     >
-      <Icon size={size} />
+      <Glyph size={size} />
     </button>
   );
 }
@@ -87,11 +89,11 @@ export function SearchField(props: { value: string; placeholder: string; onChang
   );
 }
 
-export function Empty(props: { icon: LucideIcon; title: string; children?: ReactNode }) {
-  const Icon = props.icon;
+export function Empty(props: { icon: Icon; title: string; children?: ReactNode }) {
+  const Glyph = props.icon;
   return (
     <div className="empty">
-      <Icon size={26} strokeWidth={1.5} />
+      <Glyph size={26} strokeWidth={1.5} />
       <strong>{props.title}</strong>
       {props.children && <span>{props.children}</span>}
     </div>
@@ -101,7 +103,7 @@ export function Empty(props: { icon: LucideIcon; title: string; children?: React
 const icons = new Map<string, string>();
 
 /** Loads an icon once it is mounted and remembers it for next time. */
-export function RemoteIcon(props: { id: string; load: () => Promise<string>; fallback: LucideIcon }) {
+export function RemoteIcon(props: { id: string; load: () => Promise<string>; fallback: Icon }) {
   const { id, load, fallback: Fallback } = props;
   const [source, setSource] = useState(() => icons.get(id));
   useEffect(() => {
