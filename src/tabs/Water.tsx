@@ -1,19 +1,12 @@
 import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
 import { api, type Settings, type WaterAction, type WaterState } from "../lib/api";
-import { timeOfDay, useNow } from "../lib/hooks";
+import { duration, timeOfDay, useNow } from "../lib/hooks";
 import { Choices, IconButton, useNotch } from "../lib/ui";
 import { Glass } from "./Glass";
 
 const DAY = 24 * 60;
 const clamp = (value: number, max: number) => Math.min(Math.max(value, 1), max);
-
-/** "1 h 20 min", rounded up so it never says 0. */
-function duration(ms: number) {
-  const minutes = Math.max(1, Math.ceil(ms / 60_000));
-  const hours = Math.floor(minutes / 60);
-  return [hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(" ");
-}
 
 export function Water({ water, settings, save }: {
   water: WaterState;

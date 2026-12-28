@@ -6,7 +6,8 @@
   --muted: #9a9fad;
   --accent: #7cc4ff;
   --line: #343846;
-  --water: #5ab4f8; --alert: #ff6b6b;
+  --water: #5ab4f8;
+  --alert: #ff6b6b;
   --on-alert: #1c0505;
   --on-accent: #0b0c10;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -36,7 +37,8 @@ button { transition: background 120ms, color 120ms, scale 120ms; }
   border-radius: 18px;
   transition: width 260ms cubic-bezier(0.3, 1.2, 0.4, 1), height 260ms cubic-bezier(0.3, 1.2, 0.4, 1), border-radius 260ms;
 }
-.notch.open { border-radius: 34px; box-shadow: 0 10px 34px rgb(0 0 0 / 0.45); }
+.notch.open, .notch.card { border-radius: 34px; box-shadow: 0 10px 34px rgb(0 0 0 / 0.45); }
+.notch.card { transition: width 420ms cubic-bezier(0.3, 1.45, 0.4, 1), height 420ms cubic-bezier(0.3, 1.45, 0.4, 1), border-radius 300ms; }
 /* Makes the gap above the pill part of it for the mouse */
 .notch::before { content: ""; position: absolute; inset: calc(-1 * var(--gap)) 0 100%; }
 
@@ -51,6 +53,20 @@ button { transition: background 120ms, color 120ms, scale 120ms; }
 .bars { display: flex; gap: 2px; height: 16px; flex: none; }
 .bars i { width: 3px; background: var(--accent); clip-path: inset(calc((1 - var(--level)) * 40%) 0 round 1.5px); transition: clip-path 80ms linear; }
 @keyframes appear { from { opacity: 0; } }
+
+/* A card, one step between closed and open. Its content comes into focus as the pill springs out. */
+.card-content { position: absolute; inset: 0 auto 0 50%; translate: -50%; display: flex; align-items: center; gap: 14px; padding: 0 18px; animation: focus 320ms cubic-bezier(0.3, 1.2, 0.4, 1) backwards; }
+@keyframes focus { from { opacity: 0; scale: 0.8; filter: blur(8px); } }
+.card-content .glass { width: 36px; height: 44px; margin: 0 0 0 4px; }
+.card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.card-text strong { font-size: 14px; font-weight: 650; white-space: nowrap; }
+.card-text span { font-size: 12px; color: var(--muted); }
+.card-actions { display: flex; gap: 8px; }
+.card-actions button { height: 40px; border-radius: 20px; }
+.card-actions .later { padding: 0 14px; background: var(--raised); font-weight: 600; white-space: nowrap; }
+.card-actions .later:hover { background: var(--hover); }
+.card-actions .done { width: 40px; display: grid; place-items: center; background: var(--water); color: var(--on-accent); }
+.card-actions .done:hover { background: color-mix(in oklab, var(--water) 85%, white); }
 
 /* Open. Fixed size, so text does not reflow while the notch grows. */
 .content { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; border-radius: inherit; animation: appear 220ms 60ms backwards; }
@@ -67,15 +83,15 @@ nav .icon-button[aria-pressed], nav .icon-button[aria-pressed]:hover:not(:disabl
 .status time { color: var(--text); font-weight: 600; }
 .panel { height: 252px; padding: 8px 20px 18px; animation: appear 160ms; }
 
-/* Messages. The open notch grows below its content to make room, and the closed one widens. */
+/* Messages. The open notch grows below its content to make room, and the closed one becomes a card. */
 .message { display: flex; align-items: center; gap: 10px; font-size: 12px; line-height: 1.3; }
 .message > svg { flex: none; color: var(--accent); }
 .message.error > svg { color: var(--alert); }
 .message > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .content > .message { width: 600px; height: 40px; padding: 0 16px; border-radius: 20px; background: var(--raised); animation: appear 200ms 120ms backwards; }
 .content > .message.error { background: color-mix(in oklab, var(--alert) 20%, var(--surface)); }
-.summary .message { min-width: 0; padding-left: 4px; }
-.summary .message > span { -webkit-line-clamp: 1; }
+.card-content .message { gap: 12px; font-size: 13px; }
+.card-content .message > svg { width: 36px; height: 36px; padding: 9px; margin-left: -4px; border-radius: 50%; background: color-mix(in oklab, currentColor 20%, var(--surface)); }
 
 /* Shared pieces */
 .icon-button { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; color: var(--muted); }

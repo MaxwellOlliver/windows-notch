@@ -1,13 +1,14 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { BatteryCharging, BatteryMedium, Droplet, Settings as SettingsIcon } from "lucide-react";
+import { BatteryCharging, BatteryMedium, Check, Droplet, Settings as SettingsIcon } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type Media, type Settings, type TabId, type WaterState } from "./lib/api";
-import { useLoad, useSaveSettings, useTauriEvent, useTime } from "./lib/hooks";
+import { api, type Media, type Settings, type TabId, type WaterAction, type WaterState } from "./lib/api";
+import { duration, useLoad, useSaveSettings, useTauriEvent, useTime } from "./lib/hooks";
 import { IconButton, Mark, Message, type Notice, NotchContext } from "./lib/ui";
 import { Apps } from "./tabs/Apps";
 import { Clipboard } from "./tabs/Clipboard";
 import { Controls } from "./tabs/Controls";
 import { Discord } from "./tabs/Discord";
+import { Glass } from "./tabs/Glass";
 import { Mixer } from "./tabs/Mixer";
 import { Music } from "./tabs/Music";
 import { Shelf } from "./tabs/Shelf";
@@ -18,19 +19,31 @@ import { Water } from "./tabs/Water";
 const CLOSED = { width: 126, height: 36 };
 const CLOSED_PLAYING = { width: 250, height: 36 };
 const CLOSED_WATER = { width: 200, height: 36 };
-const CLOSED_MESSAGE = { width: 480, height: 36 };
+/** Between closed and open: a card with one thing that needs attention. */
+const CARD_WATER = { width: 370, height: 76 };
+const CARD_MESSAGE = { width: 370, height: 64 };
 const OPEN = { width: 640, height: 300 };
 /** The open notch grows by this much to show a message, so it never covers a button. */
 const MESSAGE_HEIGHT = 54;
 /** Space between the top of the screen and the pill. */
 const GAP = 8;
 const CLOSE_DELAY = 300;
+/** How long a reminder stays a card without any interaction before it shrinks to the pill. */
+const CARD_TIME = 60_000;
+/** A click this soon after the card came up was meant for the pill. */
+const CARD_SETTLE = 500;
 
 export function App() {
   const [settings, setSettings] = useState<Settings>();
   const [media, setMedia] = useState<Media | null>(null);
   const [water, setWater] = useState<WaterState>({ dueAt: null, waiting: false });
   const [open, setOpen] = useState(false);
+  /** The card of a waiting reminder is showing. */
+  const [expanded, setExpanded] = useState(false);
+  const expandedAt = useRef(0);
+  const mouseInside = useRef(false);
+  /** A reminder came while the notch was open, so its card has not been shown yet. */
+  const unseen = useRef(false);
   const [view, setView] = useState<TabId>("music");
   const [message, setMessage] = useState<Notice | null>(null);
   const [dropping, setDropping] = useState(false);
@@ -43,15 +56,28 @@ export function App() {
 
   const notify = useCallback((text: unknown, kind: Notice["kind"] = "error") => setMessage({ text: String(text), kind }), []);
   const clearMessage = useCallback(() => setMessage(null), []);
+  const shrinkLater = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setExpanded(false), CARD_TIME);
+  }, []);
+  const expand = useCallback(() => {
+    expandedAt.current = Date.now();
+    unseen.current = false;
+    setExpanded(true);
+    // With the mouse on it, the wait starts when the mouse leaves.
+    if (!mouseInside.current) shrinkLater();
+  }, [shrinkLater]);
   const close = useCallback(async () => {
     clearTimeout(timer.current);
     setOpen(false);
+    if (unseen.current) expand();
+    else setExpanded(false);
     if (interrupted.current) setView(interrupted.current);
     interrupted.current = null;
     setMessage(null);
     held.current = false;
     await api.releaseFocus().catch(() => {}); // The notch is already closed, so nothing is lost.
-  }, []);
+  }, [expand]);
   const reveal = useCallback(() => {
     if (water.waiting) {
       interrupted.current ??= view;
@@ -94,16 +120,31 @@ export function App() {
 
   useTauriEvent<Media | null>("media", setMedia);
   useTauriEvent<Settings>("settings", setSettings);
-  useTauriEvent<WaterState>("water", setWater);
+  useTauriEvent<WaterState>("water", (next) => {
+    setWater(next);
+    if (!next.waiting) {
+      unseen.current = false;
+      setExpanded(false);
+    } else if (!water.waiting) {
+      if (open) unseen.current = true;
+      else {
+        clearTimeout(timer.current);
+        expand();
+      }
+    }
+  });
   const save = useSaveSettings(settings, setSettings);
   useTauriEvent("open", show);
   useTauriEvent("toggle", () => (open ? void close() : show()));
   useTauriEvent<boolean>("notch-hover", (inside) => {
+    mouseInside.current = inside;
     clearTimeout(timer.current);
-    if (inside && !open && settings?.openOn === "hover") {
-      timer.current = setTimeout(reveal, settings.hoverDelayMs);
+    if (inside && !open && !expanded && !message && settings?.openOn === "hover") {
+      timer.current = setTimeout(water.waiting ? expand : reveal, settings.hoverDelayMs);
     } else if (!inside && open && !held.current) {
       timer.current = setTimeout(close, CLOSE_DELAY);
+    } else if (!inside && expanded) {
+      shrinkLater();
     }
   });
 
@@ -146,7 +187,7 @@ export function App() {
 
   const size = open
     ? { width: OPEN.width, height: OPEN.height + (message ? MESSAGE_HEIGHT : 0) }
-    : message ? CLOSED_MESSAGE : water.waiting ? CLOSED_WATER : media?.playing ? CLOSED_PLAYING : CLOSED;
+    : message ? CARD_MESSAGE : water.waiting ? (expanded ? CARD_WATER : CLOSED_WATER) : media?.playing ? CLOSED_PLAYING : CLOSED;
   const ready = settings !== undefined;
   useEffect(() => {
     // The gap counts as part of the notch, so pushing the mouse against the screen edge opens it.
@@ -160,6 +201,11 @@ export function App() {
 
   if (!settings) return null;
 
+  const onClick = () => {
+    clearTimeout(timer.current);
+    if (water.waiting && !expanded && !message) expand();
+    else if (!expanded || Date.now() - expandedAt.current > CARD_SETTLE) reveal();
+  };
   const visible = settings.tabs.filter((tab) => tab.visible).map((tab) => tab.id);
   // Dropped files open the shelf, and a reminder opens the water tab, even when they are hidden.
   const current = view === "shelf" || view === "water" || visible.includes(view) ? view : visible[0];
@@ -167,9 +213,9 @@ export function App() {
   return (
     <NotchContext value={context}>
       <main
-        className={`notch ${open ? "open" : "closed"}`}
+        className={`notch ${open ? "open" : message || (water.waiting && expanded) ? "card" : "closed"}`}
         style={{ width: size.width, height: size.height, "--gap": `${GAP}px`, "--accent": settings.accent } as CSSProperties}
-        onClick={open ? undefined : reveal}
+        onClick={open ? undefined : onClick}
         onContextMenu={(e) => e.preventDefault()}
       >
         {open ? (
@@ -204,7 +250,9 @@ export function App() {
           </div>
         ) : message ? (
           // Something the notch closed for did not work, such as opening an app.
-          <div className="summary"><Message notice={message} onDone={clearMessage} /></div>
+          <div className="card-content" style={{ width: CARD_MESSAGE.width }}><Message notice={message} onDone={clearMessage} /></div>
+        ) : water.waiting && expanded ? (
+          <Reminder minutes={settings.waterMinutes} act={(type) => void context.attempt(api.waterAction({ type }))} />
         ) : water.waiting ? (
           <div className="summary reminder"><Droplet size={16} fill="currentColor" /> <span role="status">Time to drink water</span></div>
         ) : (
@@ -212,6 +260,25 @@ export function App() {
         )}
       </main>
     </NotchContext>
+  );
+}
+
+function Reminder({ minutes, act }: { minutes: number; act: (type: WaterAction["type"]) => void }) {
+  return (
+    <div className="card-content" style={{ width: CARD_WATER.width }}>
+      <Glass level={0} />
+      <div className="card-text">
+        <strong role="status">Time to drink water</strong>
+        <span>Every {duration(minutes * 60_000)}</span>
+      </div>
+      {/* A click beside the buttons opens the notch, and one on them must not. */}
+      <div className="card-actions" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="later" onClick={() => act("later")}>In 10 min</button>
+        <button type="button" className="done" aria-label="I drank water" title="I drank water" onClick={() => act("drank")}>
+          <Check size={20} strokeWidth={2.5} />
+        </button>
+      </div>
+    </div>
   );
 }
 

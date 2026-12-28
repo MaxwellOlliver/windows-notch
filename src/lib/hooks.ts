@@ -93,6 +93,13 @@ export function useTime(clock24h: boolean) {
   return timeOfDay(now, clock24h);
 }
 
+/** "1 h 20 min", rounded up so it never says 0. */
+export function duration(ms: number) {
+  const minutes = Math.max(1, Math.ceil(ms / 60_000));
+  const hours = Math.floor(minutes / 60);
+  return [hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(" ");
+}
+
 export function timeOfDay(time: number, clock24h: boolean) {
   return new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !clock24h });
 }

@@ -86,7 +86,9 @@ pub fn watch(app: AppHandle) {
             loop {
                 let changed = {
                     let mut timer = state.water.0.lock().unwrap();
-                    timer.tick(now_ms()).then(|| timer.clone())
+                    // A reminder nobody can see waits until the notch is back.
+                    let due = !state.notch.hidden() && timer.tick(now_ms());
+                    due.then(|| timer.clone())
                 };
                 if let Some(timer) = changed {
                     let _ = app.emit("water", timer);
