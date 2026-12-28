@@ -47,7 +47,8 @@ pub struct Size {
 }
 
 pub struct Notch {
-    /// Size of the visible notch in logical pixels, reported by the interface.
+    /// Size of the notch in logical pixels, measured from the top of the screen and reported by
+    /// the interface. Includes the gap above the pill.
     size: Mutex<Size>,
     /// The user is dragging a shelf file out, so the window must not catch the drop.
     dragging_out: AtomicBool,

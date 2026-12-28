@@ -39,13 +39,15 @@ export function installMocks() {
   const apps = ["Calculator", "Calendar", "Camera", "Clock", "File Explorer", "Mail", "Notepad", "Paint", "Photos", "Settings", "Terminal", "Visual Studio Code"].map((name) => ({ id: name, name }));
   let pins: Pin[] = [{ id: "Terminal", name: "Terminal", kind: "app" }];
 
-  mockWindows("notch");
+  // The settings window is at http://localhost:1420/?settings.
+  mockWindows(location.search === "?settings" ? "settings" : "notch");
   mockIPC(
     (command, payload) => {
       const args = (payload ?? {}) as Record<string, any>;
       switch (command) {
         case "get_settings": return settings;
         case "save_settings": return (settings = args.settings);
+        case "open_settings": return void window.open("/?settings");
         case "get_media": return media;
         case "media_action":
           if (args.action.type === "toggle") media.playing = !media.playing;

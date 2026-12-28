@@ -116,8 +116,16 @@ fn build_tray(app: &AppHandle) -> Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
-            "open" => drop(app.emit("open", None::<&str>)),
-            "settings" => drop(app.emit("open", Some("settings"))),
+            "open" => drop(app.emit("open", ())),
+            "settings" => {
+                // Menu events arrive on the main thread, where a window cannot be created.
+                let app = app.clone();
+                std::thread::spawn(move || {
+                    if let Err(e) = settings::open_settings(app) {
+                        log::error!("could not open settings: {e}");
+                    }
+                });
+            }
             "clipboard" => {
                 let mut settings = app.state::<AppState>().settings();
                 settings.clipboard_enabled = !settings.clipboard_enabled;
@@ -134,7 +142,7 @@ fn build_tray(app: &AppHandle) -> Result<()> {
                 TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. }
             );
             if click {
-                let _ = tray.app_handle().emit("open", None::<&str>);
+                let _ = tray.app_handle().emit("open", ());
             }
         });
     if let Some(icon) = app.default_window_icon() {
@@ -176,7 +184,7 @@ pub fn run() {
     tauri::Builder::default()
         // Must come first, so a second start only opens the running notch.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            let _ = app.emit("open", None::<&str>);
+            let _ = app.emit("open", ());
         }))
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -184,6 +192,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_settings,
             save_settings,
+            settings::open_settings,
             notch::set_notch_size,
             notch::set_dragging_out,
             notch::take_focus,

@@ -98,6 +98,7 @@ export type PowerAction = "lock" | "sleep" | "restart" | "shutdown";
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),
+  openSettings: () => invoke<void>("open_settings"),
   setNotchSize: (width: number, height: number) =>
     invoke<void>("set_notch_size", { size: { width, height } }),
   setDraggingOut: (active: boolean) => invoke<void>("set_dragging_out", { active }),

@@ -2,7 +2,7 @@
 
 A notch at the top of the Windows desktop with music, quick controls, a volume mixer, clipboard history, a file shelf and an app launcher. Built with Rust, Tauri, React and SQLite.
 
-Hover over the notch to open it, or press Ctrl+Alt+N. Settings are behind the gear icon and in the tray menu.
+Hover over the notch to open it, or press Ctrl+Alt+N. Settings open in their own window, from the gear icon or the tray menu.
 
 ## Develop
 
@@ -24,6 +24,7 @@ Set `RUST_LOG=notch_lib=debug` for more logging in development.
 - `src-tauri/src/{media,audio,controls,clipboard,shelf,apps}.rs`: one module per feature
 - `src-tauri/src/db.rs`: all SQLite access and migrations
 - `src/App.tsx`: open and closed states, and the tab bar
+- `src/Preferences.tsx`: the settings window (`/?settings` in a browser)
 - `src/tabs/`: one component per tab
 
 To add a tab, add a Rust module and its commands in `lib.rs`, its id in `settings.rs`, and a component in `src/tabs/`.

@@ -9,23 +9,22 @@ import { Clipboard } from "./tabs/Clipboard";
 import { Controls } from "./tabs/Controls";
 import { Mixer } from "./tabs/Mixer";
 import { Music } from "./tabs/Music";
-import { Preferences } from "./tabs/Preferences";
 import { Shelf } from "./tabs/Shelf";
 import { TABS } from "./tabs/tabs";
 
-type View = TabId | "settings";
-
 // Logical pixels. The open size must fit the window made in src-tauri/src/notch.rs.
-const CLOSED = { width: 190, height: 32 };
-const CLOSED_PLAYING = { width: 250, height: 32 };
+const CLOSED = { width: 126, height: 36 };
+const CLOSED_PLAYING = { width: 250, height: 36 };
 const OPEN = { width: 640, height: 300 };
+/** Space between the top of the screen and the pill. */
+const GAP = 8;
 const CLOSE_DELAY = 300;
 
 export function App() {
   const [settings, setSettings] = useState<Settings>();
   const [media, setMedia] = useState<Media | null>(null);
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<View>("music");
+  const [view, setView] = useState<TabId>("music");
   const [message, setMessage] = useState<string | null>(null);
   const [dropping, setDropping] = useState(false);
   const [shelfVersion, setShelfVersion] = useState(0);
@@ -41,9 +40,8 @@ export function App() {
     held.current = false;
     await api.releaseFocus().catch(() => {}); // The notch is already closed, so nothing is lost.
   }, []);
-  const show = useCallback((next?: View) => {
+  const show = useCallback(() => {
     clearTimeout(timer.current);
-    if (next) setView(next);
     setOpen(true);
     void api.takeFocus();
   }, []);
@@ -74,7 +72,7 @@ export function App() {
 
   useTauriEvent<Media | null>("media", setMedia);
   useTauriEvent<Settings>("settings", setSettings);
-  useTauriEvent<View | null>("open", (next) => show(next ?? undefined));
+  useTauriEvent("open", show);
   useTauriEvent("toggle", () => (open ? void close() : show()));
   useTauriEvent<boolean>("notch-hover", (inside) => {
     clearTimeout(timer.current);
@@ -130,20 +128,26 @@ export function App() {
   const size = open ? OPEN : media?.playing ? CLOSED_PLAYING : CLOSED;
   const ready = settings !== undefined;
   useEffect(() => {
-    if (ready) void api.setNotchSize(size.width, size.height);
+    // The gap counts as part of the notch, so pushing the mouse against the screen edge opens it.
+    if (ready) void api.setNotchSize(size.width, size.height + GAP);
   }, [ready, size.width, size.height]);
+
+  const openSettings = async () => {
+    // On failure the notch stays open to show the error.
+    if (await context.attempt(api.openSettings())) await close();
+  };
 
   if (!settings) return null;
 
   const visible = settings.tabs.filter((tab) => tab.visible).map((tab) => tab.id);
   // Dropped files open the shelf even when its tab is hidden.
-  const current = view === "settings" || view === "shelf" || visible.includes(view) ? view : visible[0];
+  const current = view === "shelf" || visible.includes(view) ? view : visible[0];
 
   return (
     <NotchContext value={context}>
       <main
         className={`notch ${open ? "open" : "closed"}`}
-        style={{ width: size.width, height: size.height, "--accent": settings.accent } as CSSProperties}
+        style={{ width: size.width, height: size.height, "--gap": `${GAP}px`, "--accent": settings.accent } as CSSProperties}
         onClick={open ? undefined : () => setOpen(true)}
         onContextMenu={(e) => e.preventDefault()}
       >
@@ -154,7 +158,7 @@ export function App() {
                 <IconButton key={id} icon={TABS[id].icon} label={TABS[id].label} active={current === id} onClick={() => setView(id)} />
               ))}
               <Status clock24h={settings.clock24h} />
-              <IconButton icon={SettingsIcon} label="Settings" active={current === "settings"} onClick={() => setView("settings")} />
+              <IconButton icon={SettingsIcon} label="Settings" onClick={() => void openSettings()} />
             </nav>
             <section className="panel" key={current}>
               {current === "music" && <Music media={media} />}
@@ -163,7 +167,6 @@ export function App() {
               {current === "clipboard" && <Clipboard enabled={settings.clipboardEnabled} />}
               {current === "shelf" && <Shelf version={shelfVersion} dropping={dropping} />}
               {current === "apps" && <Apps />}
-              {current === "settings" && <Preferences settings={settings} onSaved={setSettings} />}
             </section>
             {message && <p className="message" role="status" onClick={() => setMessage(null)}>{message}</p>}
           </div>

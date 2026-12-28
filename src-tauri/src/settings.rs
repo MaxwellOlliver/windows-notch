@@ -1,4 +1,9 @@
 use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager, Theme, WebviewUrl, WebviewWindowBuilder, window::Color};
+
+use crate::error::Result;
+
+const WINDOW_LABEL: &str = "settings";
 
 pub const TABS: [&str; 6] = ["music", "controls", "mixer", "clipboard", "shelf", "apps"];
 
@@ -31,6 +36,40 @@ pub enum OpenOn {
 pub struct TabSetting {
     pub id: String,
     pub visible: bool,
+}
+
+/// Opens the settings window, or brings it to the front when it is already open.
+///
+/// Async because creating a window on the main thread deadlocks on Windows.
+#[tauri::command(async)]
+pub fn open_settings(app: AppHandle) -> Result<()> {
+    if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
+        window.unminimize()?;
+        window.set_focus()?;
+        return Ok(());
+    }
+    let window = WebviewWindowBuilder::new(&app, WINDOW_LABEL, WebviewUrl::default())
+        .title("Notch settings")
+        .inner_size(760.0, 512.0)
+        .min_inner_size(660.0, 360.0)
+        .visible(false)
+        // The page draws its own title bar.
+        .decorations(false)
+        // Without a frame, a maximized window would look like a full-screen app and hide the notch.
+        .maximizable(false)
+        .theme(Some(Theme::Dark))
+        // The page's own color, so the window does not flash white while it loads.
+        .background_color(Color(0x0b, 0x0c, 0x10, 0xff))
+        .build()?;
+    // Open on the same display as the notch. Moving there first applies that display's scale.
+    let notch = app.get_webview_window(crate::notch::LABEL);
+    if let Some(monitor) = notch.and_then(|w| w.current_monitor().ok().flatten()) {
+        window.set_position(*monitor.position())?;
+    }
+    window.center()?;
+    window.show()?;
+    window.set_focus()?;
+    Ok(())
 }
 
 impl Default for Settings {
