@@ -1,6 +1,11 @@
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Theme, WebviewUrl, WebviewWindowBuilder, window::Color};
 
+use windows::Win32::{
+    Foundation::HWND,
+    Graphics::Dwm::{DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_COLOR_NONE, DwmSetWindowAttribute},
+};
+
 use crate::error::Result;
 
 const WINDOW_LABEL: &str = "settings";
@@ -61,6 +66,7 @@ pub fn open_settings(app: AppHandle) -> Result<()> {
         // The page's own color, so the window does not flash white while it loads.
         .background_color(Color(0x0b, 0x0c, 0x10, 0xff))
         .build()?;
+    remove_border(HWND(window.hwnd()?.0));
     // Open on the same display as the notch. Moving there first applies that display's scale.
     let notch = app.get_webview_window(crate::notch::LABEL);
     if let Some(monitor) = notch.and_then(|w| w.current_monitor().ok().flatten()) {
@@ -70,6 +76,16 @@ pub fn open_settings(app: AppHandle) -> Result<()> {
     window.show()?;
     window.set_focus()?;
     Ok(())
+}
+
+/// Windows 11 draws a thin line around the window, and a row of its own title bar shows at the top.
+/// Hiding both this way keeps the shadow and the round corners.
+fn remove_border(window: HWND) {
+    // The sidebar and the page are both close to black.
+    for (attribute, color) in [(DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE), (DWMWA_CAPTION_COLOR, 0)] {
+        // Windows 10 does not know these colors and refuses, which is fine.
+        let _ = unsafe { DwmSetWindowAttribute(window, attribute, (&raw const color).cast(), size_of_val(&color) as u32) };
+    }
 }
 
 impl Default for Settings {
