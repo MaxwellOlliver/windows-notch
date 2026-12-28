@@ -24,6 +24,7 @@ use windows::{
 
 use crate::{
     AppState,
+    apps::Player,
     error::Result,
     notch,
     win::{init_com, process_path, program_name},
@@ -117,27 +118,55 @@ impl Gain {
     }
 }
 
-/// Sends the level of the default output to the notch while something plays.
+/// The meters to watch for a player: one for each of its audio sessions.
+fn meters(player: &Player) -> Result<Vec<IAudioMeterInformation>> {
+    if read_level(eRender)?.muted {
+        return Ok(Vec::new());
+    }
+    if !player.known() {
+        // Better to follow all sound than to show a player that never moves.
+        return Ok(vec![endpoint(eRender)?]);
+    }
+    let mut found = Vec::new();
+    for (path, volume) in sessions()? {
+        if player.runs(&path) && !unsafe { volume.GetMute()? }.as_bool() {
+            found.push(volume.cast()?);
+        }
+    }
+    Ok(found)
+}
+
+/// Sends the sound level of the app that is playing to the notch. Other apps do not count.
 pub fn watch_level(app: AppHandle) {
-    const DEVICE_CHECK: Duration = Duration::from_secs(2);
+    /// How often to look for new audio sessions, another output device, or a mute.
+    const REFRESH: Duration = Duration::from_secs(1);
     thread::Builder::new()
         .name("level".into())
         .spawn(move || {
             let state = app.state::<AppState>();
+            let mut player: Option<Player> = None;
             let mut gain = Gain::default();
-            let mut meter: Option<IAudioMeterInformation> = None;
-            let mut checked: Option<Instant> = None;
+            let mut watched = Vec::new();
+            let mut refreshed = Instant::now();
             loop {
-                if !state.media.playing() || state.notch.hidden() {
+                let playing = state.media.playing_app().filter(|_| !state.notch.hidden());
+                let Some(id) = playing else {
+                    // Look everything up again when playback resumes.
+                    player = None;
                     thread::sleep(Duration::from_millis(250));
                     continue;
+                };
+                let same = player.take().filter(|p| p.id == id);
+                let changed = same.is_none();
+                if changed {
+                    gain = Gain::default();
                 }
-                // The user can switch to another output at any time.
-                if checked.is_none_or(|at| at.elapsed() >= DEVICE_CHECK) {
-                    checked = Some(Instant::now());
-                    meter = endpoint(eRender).ok();
+                let current = player.insert(same.unwrap_or_else(|| Player::find(&state, id)));
+                if changed || refreshed.elapsed() >= REFRESH {
+                    refreshed = Instant::now();
+                    watched = meters(current).unwrap_or_default();
                 }
-                let peak = meter.as_ref().and_then(|m| unsafe { m.GetPeakValue() }.ok()).unwrap_or(0.0);
+                let peak = watched.iter().filter_map(|m| unsafe { m.GetPeakValue() }.ok()).fold(0.0, f32::max);
                 let _ = app.emit_to(notch::LABEL, "level", gain.apply(peak));
                 thread::sleep(Duration::from_millis(50));
             }

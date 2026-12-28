@@ -148,9 +148,7 @@ fn find_window(app: &App) -> Option<HWND> {
             // Installed web apps share the browser's program, so an explicit id decides alone.
             Some(id) => id == app.id,
             None => target.is_some_and(|target| {
-                let mut pid = 0;
-                GetWindowThreadProcessId(window, Some(&mut pid));
-                process_path(pid).is_some_and(|path| path.eq_ignore_ascii_case(target))
+                window_program(window).is_some_and(|path| path.eq_ignore_ascii_case(target))
             }),
         })
     }
@@ -162,6 +160,56 @@ unsafe fn window_app_id(window: HWND) -> Option<String> {
         let value = store.GetValue(&PKEY_AppUserModel_ID).ok()?.to_string();
         (!value.is_empty()).then_some(value)
     }
+}
+
+/// Tells which programs belong to an app that plays media.
+pub struct Player {
+    pub id: String,
+    /// The program behind the app's window or Start menu entry.
+    program: Option<String>,
+}
+
+impl Player {
+    pub fn find(state: &AppState, id: String) -> Self {
+        let app = App { id: id.clone(), name: String::new(), target: None };
+        let program = find_window(&app).and_then(window_program).or_else(|| {
+            let name = HSTRING::from(format!("{APPS_FOLDER}\\{id}"));
+            let target = state.shell.run(move || unsafe {
+                let item: IShellItem = SHCreateItemFromParsingName(&name, None)?;
+                Ok(shell_property(&item, &PKEY_Link_TargetParsingPath))
+            });
+            target.ok().flatten()
+        });
+        Self { id, program }
+    }
+
+    /// Whether there is any way to recognize the app's programs.
+    pub fn known(&self) -> bool {
+        self.program.is_some() || self.id.contains('!') || self.id.to_lowercase().ends_with(".exe")
+    }
+
+    pub fn runs(&self, path: &str) -> bool {
+        self.program.as_deref().is_some_and(|program| program.eq_ignore_ascii_case(path))
+            || path.rsplit('\\').next().is_some_and(|file| file.eq_ignore_ascii_case(&self.id))
+            || in_package(path, &self.id)
+    }
+}
+
+/// Store apps have ids like `Name_publisher!App` and folders like `Name_1.0_x64__publisher`.
+fn in_package(path: &str, id: &str) -> bool {
+    let family = id.split_once('!').and_then(|(family, _)| family.rsplit_once('_'));
+    family.is_some_and(|(name, publisher)| {
+        path.split('\\').any(|folder| {
+            folder.strip_prefix(name).is_some_and(|rest| rest.starts_with('_'))
+                && folder.strip_suffix(publisher).is_some_and(|rest| rest.ends_with('_'))
+        })
+    })
+}
+
+fn window_program(window: HWND) -> Option<String> {
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(window, Some(&mut pid)) };
+    process_path(pid)
 }
 
 fn activate(window: HWND) {
@@ -195,4 +243,31 @@ pub fn pin_path(state: State<AppState>, path: String) -> Result<()> {
 #[tauri::command(async)]
 pub fn unpin(state: State<AppState>, id: String) -> Result<()> {
     state.db.pin_remove(&id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn player(id: &str, program: Option<&str>) -> Player {
+        Player { id: id.into(), program: program.map(Into::into) }
+    }
+
+    #[test]
+    fn store_apps_match_their_package_folder() {
+        let dia = player("TheBrowserCompany.Dia_ttt1ap7aakyb4!Dia", None);
+        assert!(dia.known());
+        assert!(dia.runs(r"C:\Program Files\WindowsApps\TheBrowserCompany.Dia_1.12.1.3_x64__ttt1ap7aakyb4\Dia.exe"));
+        assert!(!dia.runs(r"C:\Program Files\WindowsApps\TheBrowserCompany.Other_1.0_x64__ttt1ap7aakyb4\Other.exe"));
+        assert!(!dia.runs(r"C:\Users\me\AppData\Local\Discord\app-1.0\Discord.exe"));
+    }
+
+    #[test]
+    fn classic_apps_match_their_program() {
+        assert!(player("Spotify.exe", None).runs(r"C:\Users\me\AppData\Roaming\Spotify\Spotify.exe"));
+        let chrome = player("Chrome", Some(r"C:\Chrome\chrome.exe"));
+        assert!(chrome.known() && chrome.runs(r"C:\chrome\Chrome.exe"));
+        assert!(!chrome.runs(r"C:\Discord\Discord.exe"));
+        assert!(!player("Unknown", None).known());
+    }
 }

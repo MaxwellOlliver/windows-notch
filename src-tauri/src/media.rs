@@ -53,8 +53,9 @@ pub struct MediaState {
 pub struct Media(Mutex<Option<MediaState>>);
 
 impl Media {
-    pub fn playing(&self) -> bool {
-        self.0.lock().unwrap().as_ref().is_some_and(|media| media.playing)
+    /// The id of the app that is playing, if any.
+    pub fn playing_app(&self) -> Option<String> {
+        self.0.lock().unwrap().as_ref().filter(|media| media.playing).map(|media| media.app_id.clone())
     }
 }
 
