@@ -1,3 +1,4 @@
+import { api, type Settings } from "./api";
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -89,7 +90,34 @@ export function useThrottled<T>(send: (value: T) => Promise<void>, everyMs: numb
 export function useTime(clock24h: boolean) {
   // Checking every few seconds keeps the minute change close to the system clock.
   const now = useNow(5000);
-  return new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !clock24h });
+  return timeOfDay(now, clock24h);
+}
+
+export function timeOfDay(time: number, clock24h: boolean) {
+  return new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !clock24h });
+}
+
+/**
+ * Saves changes to the settings. Quick changes wait for each other, so none is saved over by an
+ * older copy of the settings. Rejects when a change could not be saved.
+ */
+export function useSaveSettings(settings: Settings | undefined, onSaved: (settings: Settings) => void) {
+  const latest = useRef(settings);
+  useEffect(() => {
+    latest.current = settings;
+  }, [settings]);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  return useCallback(
+    (change: Partial<Settings>) => {
+      const result = saving.current.then(async () => {
+        latest.current = await api.saveSettings({ ...latest.current!, ...change });
+        onSaved(latest.current);
+      });
+      saving.current = result.catch(() => {}); // The caller handles it, and the next change goes on.
+      return result;
+    },
+    [onSaved],
+  );
 }
 
 export function useNow(everyMs: number, active = true) {

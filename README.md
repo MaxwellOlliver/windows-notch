@@ -1,6 +1,6 @@
 # Notch
 
-A notch at the top of the Windows desktop with music, quick controls, a volume mixer, clipboard history, a file shelf and an app launcher. Built with Rust, Tauri, React and SQLite.
+A notch at the top of the Windows desktop with music, quick controls, a volume mixer, clipboard history, a file shelf, an app launcher and a reminder to drink water. Built with Rust, Tauri, React and SQLite.
 
 Hover over the notch to open it, or press Ctrl+Alt+N. Settings open in their own window, from the gear icon or the tray menu.
 
@@ -32,10 +32,10 @@ Discord only lets the application's owner and the testers they invite use this, 
 ## Layout
 
 - `src-tauri/src/notch.rs`: window position, click-through, hover and full-screen detection
-- `src-tauri/src/{media,audio,controls,clipboard,shelf,apps,discord}.rs`: one module per feature
+- `src-tauri/src/{media,audio,controls,clipboard,shelf,apps,discord,water}.rs`: one module per feature
 - `src-tauri/src/db.rs`: all SQLite access and migrations
 - `src/App.tsx`: open and closed states, and the tab bar
-- `src/Preferences.tsx`: the settings window (`/?settings` in a browser). `/?slow`, `/?broken` and `/?refused` show the loading and error states
+- `src/Preferences.tsx`: the settings window (`/?settings` in a browser). `/?slow`, `/?broken` and `/?refused` show the loading and error states, and `/?thirsty` a water reminder
 - `src/tabs/`: one component per tab
 
 To add a tab, add a Rust module and its commands in `lib.rs`, its id in `settings.rs`, and a component in `src/tabs/`.

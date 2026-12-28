@@ -1,4 +1,4 @@
-import { createContext, type ComponentType, type CSSProperties, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { createContext, type ComponentType, type CSSProperties, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { Check, Search, TriangleAlert } from "lucide-react";
 import { api } from "./api";
 import { useLoad } from "./hooks";
@@ -101,6 +101,21 @@ export function LevelSlider(props: { label: string; name?: string; icon?: ReactN
       <span className="level-name" title={name}>{icon}<span>{name}</span></span>
       <output>{muted ? "Muted" : value}</output>
     </div>
+  );
+}
+
+/** A few options side by side, with one in use. */
+export function Choices<T extends string>(props: { label: string; value: T; options: [value: T, name: string][]; onChange: (value: T) => void }) {
+  const group = useId();
+  return (
+    <span className="choices" role="radiogroup" aria-label={props.label}>
+      {props.options.map(([value, name]) => (
+        <label key={value}>
+          <input type="radio" name={group} checked={props.value === value} onChange={() => props.onChange(value)} />
+          {name}
+        </label>
+      ))}
+    </span>
   );
 }
 

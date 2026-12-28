@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 // These types mirror the structs in src-tauri/src.
 
-export type TabId = "music" | "controls" | "mixer" | "clipboard" | "shelf" | "apps" | "discord";
+export type TabId = "music" | "controls" | "mixer" | "clipboard" | "shelf" | "apps" | "discord" | "water";
 
 export interface Settings {
   openOn: "hover" | "click";
@@ -15,6 +15,8 @@ export interface Settings {
   accent: string;
   clipboardEnabled: boolean;
   clipboardLimit: number;
+  waterReminder: boolean;
+  waterMinutes: number;
   tabs: { id: TabId; visible: boolean }[];
 }
 
@@ -115,6 +117,15 @@ export type DiscordAction =
   | { type: "voice"; muted?: boolean; deafened?: boolean }
   | { type: "leave" };
 
+export interface WaterState {
+  /** When the next reminder comes. */
+  dueAt: number | null;
+  /** A reminder is showing and waits for an answer. */
+  waiting: boolean;
+}
+
+export type WaterAction = { type: "drank" } | { type: "later" };
+
 export type PowerAction = "lock" | "sleep" | "restart" | "shutdown";
 
 export const api = {
@@ -148,6 +159,9 @@ export const api = {
 
   getDiscord: () => invoke<DiscordState>("get_discord"),
   discordAction: (action: DiscordAction) => invoke<void>("discord_action", { action }),
+
+  getWater: () => invoke<WaterState>("get_water"),
+  waterAction: (action: WaterAction) => invoke<void>("water_action", { action }),
 
   listClips: () => invoke<Clip[]>("list_clips"),
   copyClip: (id: number) => invoke<void>("copy_clip", { id }),

@@ -6,7 +6,7 @@
   --muted: #9a9fad;
   --accent: #7cc4ff;
   --line: #343846;
-  --alert: #ff6b6b;
+  --water: #5ab4f8; --alert: #ff6b6b;
   --on-alert: #1c0505;
   --on-accent: #0b0c10;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -236,6 +236,31 @@ li:hover > .tile-actions, .tile-actions:focus-within { opacity: 1; }
 .call-controls .icon-button { width: 44px; height: 44px; border-radius: 50%; background: var(--raised); color: var(--text); }
 .call-controls .silenced { color: var(--alert); }
 .call-controls .leave, .call-controls .leave:hover:not(:disabled) { width: 60px; border-radius: 22px; background: var(--alert); color: var(--on-alert); }
+
+/* Drink water */
+.water { height: 100%; display: flex; align-items: center; gap: 28px; }
+.glass { width: 106px; height: 130px; flex: none; margin: 0 8px 0 18px; }
+.glass-body { fill: var(--raised); }
+.glass-level { transition: transform 1s cubic-bezier(0.3, 0.9, 0.4, 1); }
+.wave { fill: var(--water); animation: wave 5s infinite linear; }
+.wave.back { fill: color-mix(in oklab, var(--water) 45%, var(--raised)); animation-duration: 8s; animation-direction: reverse; }
+@keyframes wave { to { transform: translateX(80px); } }
+.water-side { flex: 1; min-width: 0; }
+.water-side h1 { font-size: 20px; font-weight: 650; line-height: 1.25; }
+.water-side p { margin-top: 2px; font-size: 14px; color: var(--muted); }
+.interval { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+.interval .choices, .stepper { background: var(--raised); }
+.stepper { display: flex; align-items: center; height: 34px; padding: 0 1px; border-radius: 17px; }
+.stepper input { width: 40px; border: 0; outline: 0; background: none; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; user-select: text; }
+.stepper:has(input:focus) { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.water-actions { display: flex; align-items: center; gap: 6px; margin-top: 18px; }
+.water-actions .main-button { margin: 0; }
+.water-actions .stop { margin-left: auto; }
+.reminder { justify-content: center; padding: 0; font-weight: 600; }
+.reminder svg { color: var(--water); animation: drop 700ms 3 ease-in-out; }
+@keyframes drop { 40% { translate: 0 -4px; } }
+/* A reminder waits on a tab that is not open */
+nav .due[aria-pressed="false"]::after { content: ""; position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 
 /* Settings, in a window of their own */
 .settings-window { height: 100%; display: flex; background: #0b0c10; }

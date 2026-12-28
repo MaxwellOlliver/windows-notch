@@ -14,6 +14,7 @@ mod media;
 mod notch;
 mod settings;
 mod shelf;
+mod water;
 mod win;
 
 use std::sync::RwLock;
@@ -40,6 +41,7 @@ pub struct AppState {
     clipboard: clipboard::Clipboard,
     discord: discord::Discord,
     apps: apps::Apps,
+    water: water::Water,
     shell: win::ShellThread,
 }
 
@@ -78,6 +80,7 @@ fn save_settings(app: AppHandle, settings: Settings) -> Result<Settings> {
     *state.settings.write().unwrap() = settings.clone();
     let _ = app.state::<ClipboardToggle>().0.set_checked(settings.clipboard_enabled);
     app.emit("settings", &settings)?;
+    water::apply(&app, &settings);
     Ok(settings)
 }
 
@@ -167,6 +170,7 @@ fn setup(app: &AppHandle) -> Result<()> {
         clipboard: Default::default(),
         discord: Default::default(),
         apps: Default::default(),
+        water: Default::default(),
         shell: win::ShellThread::spawn(),
     });
 
@@ -181,6 +185,8 @@ fn setup(app: &AppHandle) -> Result<()> {
     audio::watch_level(app.clone());
     clipboard::watch(app.clone());
     discord::watch(app.clone());
+    water::apply(app, &settings);
+    water::watch(app.clone());
     Ok(())
 }
 
@@ -219,6 +225,8 @@ pub fn run() {
             controls::open_tool,
             discord::get_discord,
             discord::discord_action,
+            water::get_water,
+            water::water_action,
             clipboard::list_clips,
             clipboard::copy_clip,
             clipboard::pin_clip,

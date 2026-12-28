@@ -1,9 +1,9 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ChevronDown, ChevronUp, ClipboardList, LayoutPanelTop, Minus, Palette, SlidersHorizontal, X } from "lucide-react";
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useState } from "react";
 import { api, type Settings } from "./lib/api";
-import { useLoad, useTauriEvent, useTime } from "./lib/hooks";
-import { Blocks, type Icon, IconButton, Mark, Message, type Notice, Waiting } from "./lib/ui";
+import { useLoad, useSaveSettings, useTauriEvent, useTime } from "./lib/hooks";
+import { Blocks, Choices, type Icon, IconButton, Mark, Message, type Notice, Waiting } from "./lib/ui";
 import { TABS } from "./tabs/tabs";
 
 const ACCENTS = [
@@ -41,26 +41,16 @@ export function PreferencesWindow() {
   const appWindow = getCurrentWindow();
   // Not Tauri's drag attribute, because that also maximizes on a double click.
   const drag = (e: React.MouseEvent) => e.button === 0 && void appWindow.startDragging().catch(fail);
-  // Quick changes wait for each other, so none is saved over by an older copy of the settings.
-  const latest = useRef(settings);
-  useEffect(() => {
-    latest.current = settings;
-  }, [settings]);
-  const saving = useRef<Promise<unknown>>(Promise.resolve());
-  const save = (change: Partial<Settings>) => {
-    const result = saving.current.then(async () => {
-      try {
-        latest.current = await api.saveSettings({ ...latest.current!, ...change });
-        setSettings(latest.current);
-        clear();
-        return true;
-      } catch (reason) {
-        fail(reason);
-        return false;
-      }
-    });
-    saving.current = result;
-    return result;
+  const saveSettings = useSaveSettings(settings, setSettings);
+  const save = async (change: Partial<Settings>) => {
+    try {
+      await saveSettings(change);
+      clear();
+      return true;
+    } catch (reason) {
+      fail(reason);
+      return false;
+    }
   };
   const { label, page: Page } = CATEGORIES[index];
 
@@ -128,15 +118,11 @@ function General({ settings, save, onError }: PageProps & { onError: (error: unk
     <>
       <div className="group">
         <div className="field">
-          <span id="open-on">Open the notch</span>
-          <span className="choices" role="radiogroup" aria-labelledby="open-on">
-            {([["hover", "On hover"], ["click", "On click"]] as const).map(([value, name]) => (
-              <label key={value}>
-                <input type="radio" name="open-on" checked={settings.openOn === value} onChange={() => void save({ openOn: value })} />
-                {name}
-              </label>
-            ))}
-          </span>
+          <span>Open the notch</span>
+          <Choices
+            label="Open the notch" value={settings.openOn} options={[["hover", "On hover"], ["click", "On click"]]}
+            onChange={(openOn) => void save({ openOn })}
+          />
         </div>
         <Field label="Keyboard shortcut" hint="Opens the notch from any app. Leave empty for none.">
           <input

@@ -1,6 +1,6 @@
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import type { Clip, Controls, DiscordState, Media, MixerEntry, Pin, Settings, ShelfItem } from "./api";
+import type { Clip, Controls, DiscordState, Media, MixerEntry, Pin, Settings, ShelfItem, WaterState } from "./api";
 
 const cover =
   "data:image/svg+xml," +
@@ -12,8 +12,8 @@ const cover =
 export function installMocks() {
   let settings: Settings = {
     openOn: "hover", hoverDelayMs: 120, monitor: null, hideInFullscreen: true, startWithWindows: false,
-    shortcut: "Ctrl+Alt+N", clock24h: true, accent: "#7cc4ff", clipboardEnabled: true, clipboardLimit: 100,
-    tabs: (["music", "controls", "mixer", "clipboard", "shelf", "apps", "discord"] as const).map((id) => ({ id, visible: true })),
+    shortcut: "Ctrl+Alt+N", clock24h: true, accent: "#7cc4ff", clipboardEnabled: true, clipboardLimit: 100, waterReminder: false, waterMinutes: 60,
+    tabs: (["music", "controls", "mixer", "clipboard", "shelf", "apps", "discord", "water"] as const).map((id) => ({ id, visible: true })),
   };
   const media: Media = {
     appId: "player", title: "Slow Morning Over the Bay", artist: "Sample Artist", album: "Sample Album", artwork: cover,
@@ -58,8 +58,19 @@ export function installMocks() {
     sendDiscord();
   }, 900);
 
+  const water: WaterState = { dueAt: null, waiting: false };
+  const nextGlass = (minutes: number) => {
+    Object.assign(water, { dueAt: settings.waterReminder ? Date.now() + minutes * 60_000 : null, waiting: false });
+    void emit("water", { ...water });
+  };
+  // ?thirsty brings up a reminder.
+  if (page.has("thirsty")) {
+    settings.waterReminder = true;
+    water.waiting = true;
+  }
+
   // ?slow keeps every tab loading for a while, ?broken fails their loading, ?refused fails every action.
-  const reads = page.has("settings") ? /^(get|list)_/ : /^(get|list)_(?!settings|media|battery)/;
+  const reads = page.has("settings") ? /^(get|list)_/ : /^(get|list)_(?!settings|media|battery|water)/;
   const quiet = /^(get_|list_|take_focus|release_focus|set_notch_size|plugin:)/;
 
   mockIPC(
@@ -70,7 +81,14 @@ export function installMocks() {
       const args = (payload ?? {}) as Record<string, any>;
       switch (command) {
         case "get_settings": return settings;
-        case "save_settings": return (settings = args.settings);
+        case "save_settings": {
+          const before = settings;
+          settings = args.settings;
+          if (before.waterReminder !== settings.waterReminder || before.waterMinutes !== settings.waterMinutes) nextGlass(settings.waterMinutes);
+          return settings;
+        }
+        case "get_water": return { ...water };
+        case "water_action": return nextGlass(args.action.type === "later" ? 10 : settings.waterMinutes);
         case "open_settings": return void window.open("/?settings");
         case "get_media": return media;
         case "media_action":

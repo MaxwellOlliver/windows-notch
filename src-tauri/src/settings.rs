@@ -10,7 +10,7 @@ use crate::error::Result;
 
 const WINDOW_LABEL: &str = "settings";
 
-pub const TABS: [&str; 7] = ["music", "controls", "mixer", "clipboard", "shelf", "apps", "discord"];
+pub const TABS: [&str; 8] = ["music", "controls", "mixer", "clipboard", "shelf", "apps", "discord", "water"];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -26,6 +26,9 @@ pub struct Settings {
     pub accent: String,
     pub clipboard_enabled: bool,
     pub clipboard_limit: u32,
+    pub water_reminder: bool,
+    /// Time between two reminders to drink water.
+    pub water_minutes: u32,
     /// Tab order. Hidden tabs keep their place.
     pub tabs: Vec<TabSetting>,
 }
@@ -101,6 +104,8 @@ impl Default for Settings {
             accent: "#7cc4ff".into(),
             clipboard_enabled: true,
             clipboard_limit: 100,
+            water_reminder: false,
+            water_minutes: 60,
             tabs: TABS.iter().map(|id| TabSetting { id: (*id).into(), visible: true }).collect(),
         }
     }
@@ -111,6 +116,7 @@ impl Settings {
     pub fn normalized(mut self) -> Self {
         self.hover_delay_ms = self.hover_delay_ms.min(1000);
         self.clipboard_limit = self.clipboard_limit.clamp(10, 500);
+        self.water_minutes = self.water_minutes.clamp(1, 24 * 60);
         self.shortcut = self.shortcut.trim().to_owned();
         let hex = self.accent.strip_prefix('#').unwrap_or_default();
         if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
