@@ -165,10 +165,13 @@ pub fn watch(app: AppHandle, window: WebviewWindow) {
             loop {
                 if slow_check.elapsed() >= Duration::from_millis(500) {
                     slow_check = Instant::now();
-                    let current = chosen_screen(&app);
-                    if current.is_some() && current != screen {
-                        screen = current;
-                        place(&window, current.unwrap());
+                    screen = chosen_screen(&app).or(screen);
+                    // Windows moves the window when displays come and go, such as after sleep, so
+                    // check where it really is. Elsewhere it would not notice the mouse.
+                    if let Some(screen) = screen
+                        && own_window.is_some_and(|w| !is_placed(w, &screen))
+                    {
+                        place(&window, screen);
                     }
                     let hide = state.settings().hide_in_fullscreen
                         && screen.is_some_and(|s| fullscreen_on(&s));
@@ -230,6 +233,14 @@ fn place(window: &WebviewWindow, screen: Screen) {
     let _ = window.set_position(position);
     let _ = window.set_size(size);
     let _ = window.set_position(position);
+}
+
+fn is_placed(window: HWND, screen: &Screen) -> bool {
+    let (position, size) = screen.window();
+    let mut rect = RECT::default();
+    unsafe { GetWindowRect(window, &mut rect) }.is_ok()
+        && (rect.left, rect.top) == (position.x, position.y)
+        && (rect.right - rect.left, rect.bottom - rect.top) == (size.width as i32, size.height as i32)
 }
 
 fn hwnd(window: &WebviewWindow) -> Option<HWND> {
