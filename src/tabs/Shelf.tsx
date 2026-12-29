@@ -57,7 +57,7 @@ function ShelfItems({ dropping }: { dropping: boolean }) {
             <button
               type="button"
               className="tile"
-              title={item.missing ? `${item.path} is no longer there` : item.path}
+              data-tip={item.missing ? `${item.path} is no longer there` : item.path}
               onClick={() => void attempt(api.openPath(item.path))}
               onPointerDown={(e) => {
                 press.current = e.button === 0 && !item.missing ? { x: e.clientX, y: e.clientY } : null;

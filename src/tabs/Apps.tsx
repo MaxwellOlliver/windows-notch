@@ -70,7 +70,7 @@ export function Apps() {
           const isPinned = pinned.has(item.id);
           return (
             <li key={item.id} className={wanted && index === 0 ? "first" : undefined}>
-              <button type="button" className="tile" title={item.name} onClick={() => void open(item)}>
+              <button type="button" className="tile" data-name={item.name} onClick={() => void open(item)}>
                 <RemoteIcon id={item.id} load={() => api.appIcon(item.id, item.kind === "path")} fallback={AppWindow} />
                 <span>{item.name}</span>
               </button>

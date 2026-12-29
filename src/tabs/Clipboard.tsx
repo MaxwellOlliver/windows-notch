@@ -70,7 +70,7 @@ export function Clipboard({ enabled }: { enabled: boolean }) {
       <ul className="clips">
         {shown.map((clip) => (
           <li key={clip.id} className={`${clip.pinned ? "pinned" : ""} ${copied === clip.id ? "copied" : ""}`}>
-            <button type="button" className="clip" title="Copy again" onClick={() => void copy(clip)}>
+            <button type="button" className="clip" data-tip="Copy again" onClick={() => void copy(clip)}>
               {clip.kind === "image" ? <img src={clip.preview} alt="Copied picture" draggable={false} /> : <span>{clip.preview.trim()}</span>}
             </button>
             <footer>

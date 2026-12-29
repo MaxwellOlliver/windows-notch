@@ -175,7 +175,7 @@ function Appearance({ settings, save }: PageProps) {
           <span className="swatches">
             {ACCENTS.map(({ color, name }) => (
               <button
-                key={color} type="button" title={name} aria-label={name} aria-pressed={settings.accent === color}
+                key={color} type="button" data-tip={name} aria-label={name} aria-pressed={settings.accent === color}
                 style={{ background: color }} onClick={() => void save({ accent: color })}
               />
             ))}

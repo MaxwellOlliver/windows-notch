@@ -42,7 +42,7 @@ export function IconButton(props: {
     <button
       type="button"
       className={`icon-button ${className}`}
-      title={label}
+      data-tip={label}
       aria-label={label}
       aria-pressed={active}
       disabled={props.disabled}
@@ -96,9 +96,9 @@ export function Slider(props: SliderProps) {
 export function LevelSlider(props: { label: string; name?: string; icon?: ReactNode; value: number; muted?: boolean; onChange: (value: number) => void }) {
   const { label, name = label, icon, value, muted } = props;
   return (
-    <div className={`level ${muted ? "muted" : ""}`} style={fill(value)}>
+    <div className={`level ${muted ? "muted" : ""}`} data-name={name} style={fill(value)}>
       <input type="range" aria-label={label} min={0} max={100} value={value} onChange={(e) => props.onChange(+e.target.value)} />
-      <span className="level-name" title={name}>{icon}<span>{name}</span></span>
+      <span className="level-name">{icon}<span>{name}</span></span>
       <output>{muted ? "Muted" : value}</output>
     </div>
   );
@@ -196,7 +196,7 @@ export function Message({ notice, onDone }: { notice: Notice; onDone: () => void
   }, [notice, reading, onDone]);
   return (
     <p
-      className={`message ${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"} title={notice.text}
+      className={`message ${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"} data-name={notice.text}
       onPointerEnter={() => setReading(true)} onPointerLeave={() => setReading(false)}
     >
       {notice.kind === "error" ? <TriangleAlert size={15} /> : <Check size={15} />}

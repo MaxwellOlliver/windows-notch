@@ -94,6 +94,7 @@ nav .icon-button[aria-pressed], nav .icon-button[aria-pressed]:hover:not(:disabl
 .card-content .message > svg { width: 36px; height: 36px; padding: 9px; margin-left: -4px; border-radius: 50%; background: color-mix(in oklab, currentColor 20%, var(--surface)); }
 
 /* Shared pieces */
+.tooltip { position: fixed; z-index: 1; width: max-content; max-width: 340px; padding: 5px 12px; border-radius: 14px; background: var(--hover); box-shadow: 0 4px 14px rgb(0 0 0 / 0.5); font-size: 12px; overflow-wrap: anywhere; pointer-events: none; animation: appear 140ms; }
 .icon-button { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; color: var(--muted); }
 .icon-button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .icon-button[aria-pressed="true"] { background: var(--raised); color: var(--accent); }

@@ -32,7 +32,7 @@ function Toggle(props: { icon: LucideIcon; label: string; on: boolean; detail?: 
       className="toggle"
       aria-pressed={props.on}
       aria-busy={busy}
-      title={props.onMore ? `${props.label} (right-click for settings)` : props.label}
+      data-tip={props.onMore && "Right-click for settings"}
       onClick={async () => {
         // Radios can take a moment, and a second click would undo the first.
         if (busy) return;

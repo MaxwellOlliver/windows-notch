@@ -62,7 +62,7 @@ export function Discord() {
                 <span className="avatar">
                   <img src={user.avatar} alt="" draggable={false} />
                   {(user.muted || user.deafened) && (
-                    <span className="badge" title={user.deafened ? "Deafened" : "Muted"}>
+                    <span className="badge" role="img" aria-label={user.deafened ? "Deafened" : "Muted"} data-tip={user.deafened ? "Deafened" : "Muted"}>
                       {user.deafened ? <HeadphoneOff size={12} /> : <MicOff size={12} />}
                     </span>
                   )}
@@ -71,7 +71,7 @@ export function Discord() {
               </li>
             ))}
             {others.length > 0 && (
-              <li className={others.some((user) => user.speaking) ? "speaking" : undefined} title={others.map((user) => user.name).join(", ")}>
+              <li className={others.some((user) => user.speaking) ? "speaking" : undefined} data-tip={others.map((user) => user.name).join(", ")}>
                 <span className="avatar more">+{others.length}</span>
                 <span className="caller-name">{others.length === 1 ? "other" : "others"}</span>
               </li>

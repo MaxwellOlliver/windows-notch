@@ -37,8 +37,8 @@ export function Music({ media }: { media: Media | null }) {
         {media.artwork ? <img src={media.artwork} alt="" draggable={false} /> : <Music2 size={44} strokeWidth={1.25} />}
       </div>
       <div className="track">
-        <h1 title={media.title}>{media.title || "Unknown title"}</h1>
-        <p title={media.artist}>{media.artist || media.album}</p>
+        <h1 data-name={media.title}>{media.title || "Unknown title"}</h1>
+        <p data-name={media.artist}>{media.artist || media.album}</p>
         {media.durationMs > 0 && (
           <div className="timeline">
             <Slider

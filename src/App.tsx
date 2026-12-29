@@ -274,7 +274,7 @@ function Reminder({ minutes, act }: { minutes: number; act: (type: WaterAction["
       {/* A click beside the buttons opens the notch, and one on them must not. */}
       <div className="card-actions" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="later" onClick={() => act("later")}>In 10 min</button>
-        <button type="button" className="done" aria-label="I drank water" title="I drank water" onClick={() => act("drank")}>
+        <button type="button" className="done" aria-label="I drank water" data-tip="I drank water" onClick={() => act("drank")}>
           <Check size={20} strokeWidth={2.5} />
         </button>
       </div>

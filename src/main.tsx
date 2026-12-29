@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { Tooltip } from "./lib/Tooltip";
 import { PreferencesWindow } from "./Preferences";
 import "./styles.css";
 
@@ -17,5 +18,6 @@ const settings = getCurrentWindow().label === "settings";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {settings ? <PreferencesWindow /> : <App />}
+    <Tooltip />
   </StrictMode>,
 );
